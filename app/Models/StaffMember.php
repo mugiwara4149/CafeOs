@@ -16,6 +16,7 @@ class StaffMember extends Authenticatable
         'name',
         'phone',
         'password',
+        'plain_password',
         'email',
         'role',
         'shift',
@@ -24,6 +25,7 @@ class StaffMember extends Authenticatable
 
     protected $hidden = [
         'password',
+        'plain_password',
         'remember_token',
     ];
 
@@ -31,8 +33,18 @@ class StaffMember extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'plain_password' => 'encrypted',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function getViewablePasswordAttribute(): ?string
+    {
+        try {
+            return $this->plain_password;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     public function cafe(): BelongsTo

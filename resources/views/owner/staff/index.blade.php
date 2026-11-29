@@ -99,8 +99,27 @@
                         </small>
                     </div>
 
+                    <div class="p-3 rounded-3 mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2"
+                        style="background: #0f4881; border: 1px solid #c1a88b60;">
+                        <div>
+                            <small class="d-block text-uppercase fw-bold"
+                                style="color: #c1a88b; letter-spacing: 1px;">
+                                Staff Login URL
+                            </small>
+                            <code class="text-white">{{ route('staff.login') }}</code>
+                        </div>
+                        <button type="button" class="btn btn-sm fw-bold"
+                            style="background: #c1a88b; color: #09315a;"
+                            onclick="navigator.clipboard.writeText('{{ route('staff.login') }}'); this.textContent='Copied!';">
+                            Copy Link
+                        </button>
+                    </div>
+
                     <div class="d-flex flex-column gap-3">
                         @forelse ($staffMembers as $member)
+                            @php
+                                $staffPassword = $member->viewable_password;
+                            @endphp
                             <div class="p-3 rounded-3 d-flex justify-content-between align-items-center gap-3 flex-wrap"
                                 style="background: #09315a; border: 1px solid #c1a88b45; opacity: {{ $member->is_active ? '1' : '0.6' }};">
                                 <div>
@@ -117,40 +136,46 @@
                                         @endunless
                                     </div>
 
-                                    @if ($member->phone || $member->email)
-                                        <small class="d-block text-light opacity-75 mt-1">
-                                            @if ($member->phone)
-                                                📞 {{ $member->phone }}
-                                            @endif
-                                            @if ($member->phone && $member->email)
-                                                •
-                                            @endif
-                                            @if ($member->email)
-                                                ✉️ {{ $member->email }}
-                                            @endif
-                                        </small>
-                                    @endif
-                                </div>
-                                <div class="p-3 rounded-3 mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2"
-                                    style="background: #0f4881; border: 1px solid #c1a88b60;">
-                                    <div>
-                                        <small class="d-block text-uppercase fw-bold"
-                                            style="color: #c1a88b; letter-spacing: 1px;">
-                                            Staff Login URL
-                                        </small>
-                                        <code class="text-white">{{ route('staff.login') }}</code>
-                                    </div>
-                                    <button type="button" class="btn btn-sm fw-bold"
-                                        style="background: #c1a88b; color: #09315a;"
-                                        onclick="navigator.clipboard.writeText('{{ route('staff.login') }}'); this.textContent='Copied!';">
-                                        Copy Link
-                                    </button>
-                                </div>
+                                    <small class="d-block text-light opacity-75 mt-1">
+                                        Login ID: <strong class="text-white">{{ $member->phone }}</strong>
+                                        @if ($member->email)
+                                            • {{ $member->email }}
+                                        @endif
+                                    </small>
 
+                                    <div class="d-flex align-items-center gap-2 mt-2 flex-wrap">
+                                        <small style="color: #c1a88b;">Password:</small>
+                                        @if ($staffPassword)
+                                            <code id="pwd-{{ $member->id }}"
+                                                  data-pwd="{{ $staffPassword }}"
+                                                  data-visible="0"
+                                                  class="px-2 py-1 rounded"
+                                                  style="background: #062240; color: #efe3d3; border: 1px solid #c1a88b40;">
+                                                ••••••••
+                                            </code>
+                                            <button type="button"
+                                                    class="btn btn-sm py-0 px-2"
+                                                    style="border: 1px solid #c1a88b; color: #e6cda9; font-size: 12px;"
+                                                    onclick="toggleStaffPwd({{ $member->id }}, this)">
+                                                Show
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-sm py-0 px-2"
+                                                    style="background: #c1a88b; color: #09315a; font-size: 12px; font-weight: 600;"
+                                                    onclick="navigator.clipboard.writeText(@js($staffPassword)); this.textContent='Copied!'; setTimeout(() => this.textContent='Copy', 1500);">
+                                                Copy
+                                            </button>
+                                        @else
+                                            <small class="text-light opacity-50 fst-italic">
+                                                Set a new password on the right to view
+                                            </small>
+                                        @endif
+                                    </div>
+                                </div>
 
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
                                     <form method="POST" action="{{ route('owner.staff.update', [$cafe, $member]) }}"
-                                        class="d-flex gap-1">
+                                        class="d-flex gap-1 flex-wrap">
                                         @csrf
                                         @method('PUT')
                                         <select name="shift" class="form-select form-select-sm"
@@ -161,10 +186,13 @@
                                                 </option>
                                             @endforeach
                                         </select>
+                                        <input type="text" name="password" placeholder="New password"
+                                            class="form-control form-control-sm"
+                                            style="background: #0f4881; color: #fff; border-color: #c1a88b60; width: 130px;">
                                         <input type="hidden" name="role" value="{{ $member->role }}">
                                         <button type="submit" class="btn btn-sm"
                                             style="background: #c1a88b; color: #09315a; font-weight: bold;">
-                                            Save Shift
+                                            Save
                                         </button>
                                     </form>
 
@@ -198,4 +226,14 @@
 
         </div>
     </section>
+    <script>
+    function toggleStaffPwd(id, btn) {
+        const el = document.getElementById('pwd-' + id);
+        if (!el) return;
+        const isVisible = el.dataset.visible === '1';
+        el.textContent = isVisible ? '••••••••' : el.dataset.pwd;
+        el.dataset.visible = isVisible ? '0' : '1';
+        btn.textContent = isVisible ? 'Show' : 'Hide';
+    }
+</script>
 @endsection

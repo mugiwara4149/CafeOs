@@ -20,7 +20,7 @@ class StaffController extends Controller
         return view('owner.staff.index', compact('cafe', 'staffMembers'));
     }
 
-    public function store(Request $request, Cafe $cafe): RedirectResponse
+   public function store(Request $request, Cafe $cafe): RedirectResponse
     {
         abort_unless($cafe->owner_id === auth()->id(), 403);
 
@@ -36,7 +36,8 @@ class StaffController extends Controller
         $cafe->staffMembers()->create([
             'name' => $validated['name'],
             'phone' => trim($validated['phone']),
-            'password' => $validated['password'], // automatically hashed via model cast
+            'password' => $validated['password'],
+            'plain_password' => $validated['password'],
             'email' => $validated['email'] ?? null,
             'role' => $validated['role'],
             'shift' => $validated['shift'],
@@ -46,7 +47,6 @@ class StaffController extends Controller
         return back()->with('success', "Added {$validated['name']} ({$validated['role']}) with mobile login!");
     }
 
-
     public function update(Request $request, Cafe $cafe, StaffMember $staffMember): RedirectResponse
     {
         abort_unless($cafe->owner_id === auth()->id() && $staffMember->cafe_id === $cafe->id, 403);
@@ -54,11 +54,22 @@ class StaffController extends Controller
         $validated = $request->validate([
             'role' => ['required', 'string', 'max:50'],
             'shift' => ['required', 'string', 'max:50'],
+            'password' => ['nullable', 'string', 'min:6'],
         ]);
 
-        $staffMember->update($validated);
+        $data = [
+            'role' => $validated['role'],
+            'shift' => $validated['shift'],
+        ];
 
-        return back()->with('success', "Updated {$staffMember->name}'s role and shift.");
+        if (! empty($validated['password'])) {
+            $data['password'] = $validated['password'];
+            $data['plain_password'] = $validated['password'];
+        }
+
+        $staffMember->update($data);
+
+        return back()->with('success', "Updated {$staffMember->name}'s details.");
     }
 
     public function toggleActive(Cafe $cafe, StaffMember $staffMember): RedirectResponse
