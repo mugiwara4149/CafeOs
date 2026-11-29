@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cafe;
+use App\Models\FloorElement;
 use App\Models\StaffShift;
 use App\Models\TableCall;
 use Illuminate\Http\RedirectResponse;
@@ -14,31 +15,39 @@ class TableCallController extends Controller
     public function store(Request $request, Cafe $cafe): RedirectResponse
     {
         $validated = $request->validate([
-            'floor_element_id' => ['required', 'exists:floor_elements,id'],
+            'floor_element_id' => ['required', 'integer'],
             'request_type'     => ['required', 'in:waiter,water,bill'],
             'note'             => ['nullable', 'string', 'max:160'],
         ]);
 
+        $table = FloorElement::where('id', $validated['floor_element_id'])
+            ->where('element_type', 'table')
+            ->whereHas('room', fn ($q) => $q->where('cafe_id', $cafe->id))
+            ->firstOrFail();
+
         TableCall::create([
             'cafe_id'          => $cafe->id,
-            'floor_element_id' => $validated['floor_element_id'],
+            'floor_element_id' => $table->id,
             'request_type'     => $validated['request_type'],
             'note'             => $validated['note'] ?? null,
             'status'           => 'pending',
         ]);
 
         $labels = [
-            'waiter' => 'A waiter has been notified and is heading to your table!',
-            'water'  => 'Water & cutlery request sent to your server!',
-            'bill'   => 'Bill request sent! Your server will bring the check shortly.',
+            'waiter' => "Waiter notified for {$table->label}!",
+            'water'  => "Water request sent for {$table->label}!",
+            'bill'   => "Bill request sent for {$table->label}!",
         ];
 
-        return back()->with('success', $labels[$validated['request_type']]);
+        return redirect()
+            ->route('cafes.show', ['cafe' => $cafe->slug, 'table' => $table->id])
+            ->with('success', $labels[$validated['request_type']]);
     }
 
     public function resolve(TableCall $tableCall): RedirectResponse
     {
         $staff = Auth::guard('staff')->user();
+        abort_unless($tableCall->cafe_id === $staff->cafe_id, 403);
 
         $tableCall->update([
             'status'               => 'resolved',
@@ -46,7 +55,6 @@ class TableCallController extends Controller
             'resolved_at'          => now(),
         ]);
 
-        // Credit the active shift record if clocked in
         StaffShift::where('staff_id', $staff->id)
             ->whereNull('clock_out_at')
             ->increment('calls_resolved');
