@@ -25,6 +25,7 @@ class BookingController extends Controller
             'customer_name' => ['required', 'string', 'max:255'],
             'customer_phone' => ['required', 'string', 'max:20'],
             'customer_email' => ['nullable', 'email', 'max:255'],
+            'time_slot' => ['required', 'string', \Illuminate\Validation\Rule::in($allowedSlots)],
         ]);
 
         $table = FloorElement::where('id', $validated['floor_element_id'])
