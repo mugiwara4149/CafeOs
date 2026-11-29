@@ -17,6 +17,7 @@ use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
 use App\Http\Controllers\StaffShiftController;
 use App\Http\Controllers\TableCallController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\TableOrderController;
 
 // Public Homepage & Cafe Directory
 Route::get('/', [PublicCafeController::class, 'index'])->name('welcome');
@@ -25,6 +26,7 @@ Route::get('/', [PublicCafeController::class, 'index'])->name('welcome');
 Route::get('/cafes/{cafe:slug}', [PublicCafeController::class, 'show'])->name('cafes.show');
 Route::post('/cafes/{cafe:slug}/book', [BookingController::class, 'store'])->name('cafes.book');
 Route::post('/cafes/{cafe:slug}/call-waiter', [TableCallController::class, 'store'])->name('cafes.call-waiter');
+Route::post('/cafes/{cafe:slug}/order', [TableOrderController::class, 'store'])->name('cafes.orders.store');
 
 Route::get('/login', function () {
     return redirect()->route('welcome')->with('open_modal', 'login');
@@ -105,6 +107,7 @@ Route::prefix('staff')->name('staff.')->group(function () {
         Route::post('/shift/clock-out', [StaffShiftController::class, 'clockOut'])->name('shift.clock-out');
         Route::get('/live-calls', [StaffShiftController::class, 'liveCalls'])->name('calls.live');
         Route::patch('/calls/{tableCall}/resolve', [TableCallController::class, 'resolve'])->name('calls.resolve');
+        Route::patch('/orders/{order}/status', [TableOrderController::class, 'updateStatus'])->name('orders.status');
 
         Route::post('/logout', [StaffAuthController::class, 'logout'])->name('logout');
     });

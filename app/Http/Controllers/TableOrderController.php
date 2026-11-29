@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Cafe;
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\StaffShift;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+class TableOrderController extends Controller
+{
+    public function store(Request $request, Cafe $cafe): RedirectResponse
+    {
+        $validated = $request->validate([
+            'floor_element_id' => ['required', 'exists:floor_elements,id'],
+            'customer_name'    => ['nullable', 'string', 'max:120'],
+            'items'            => ['required', 'array', 'min:1'],
+            'items.*.id'       => ['required', 'exists:menu_items,id'],
+            'items.*.qty'      => ['required', 'integer', 'min:1', 'max:20'],
+        ]);
+
+        DB::transaction(function () use ($cafe, $validated) {
+            $order = Order::create([
+                'cafe_id'          => $cafe->id,
+                'floor_element_id' => $validated['floor_element_id'],
+                'customer_name'    => $validated['customer_name'] ?: 'Table Guest',
+                'status'           => 'pending',
+                'total_amount'     => 0,
+            ]);
+
+            $total = 0;
+
+            foreach ($validated['items'] as $entry) {
+                $menuItem = MenuItem::where('cafe_id', $cafe->id)
+                    ->where('is_available', true)
+                    ->findOrFail($entry['id']);
+
+                $lineTotal = $menuItem->price * $entry['qty'];
+                $total += $lineTotal;
+
+                $order->items()->create([
+                    'menu_item_id' => $menuItem->id,
+                    'quantity'     => $entry['qty'],
+                    'unit_price'   => $menuItem->price,
+                ]);
+            }
+
+            $order->update(['total_amount' => $total]);
+        });
+
+        return redirect()
+            ->route('cafes.show', ['cafe' => $cafe->slug, 'table' => $validated['floor_element_id']])
+            ->with('success', 'Your order has been sent to the kitchen!');
+    }
+
+    public function updateStatus(Request $request, Order $order): RedirectResponse
+    {
+        $staff = Auth::guard('staff')->user();
+        abort_unless($order->cafe_id === $staff->cafe_id, 403);
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:pending,preparing,served,paid,cancelled'],
+        ]);
+
+        $order->update([
+            'status'              => $validated['status'],
+            'handled_by_staff_id' => $staff->id,
+        ]);
+
+        if ($validated['status'] === 'served') {
+            StaffShift::where('staff_id', $staff->id)
+                ->whereNull('clock_out_at')
+                ->increment('orders_served');
+        }
+
+        return back()->with('success', "Order #{$order->id} marked as {$validated['status']}.");
+    }
+}

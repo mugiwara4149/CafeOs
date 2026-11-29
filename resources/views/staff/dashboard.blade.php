@@ -238,6 +238,59 @@
             </div>
         </div>
 
+        <!-- LIVE CUSTOMER TABLE ORDERS -->
+        <div class="cafe-card mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="mb-0" style="color: #e6cda9;">Live Table Orders</h4>
+                <span class="badge rounded-pill" style="background: rgba(193,168,139,0.2); color: #e6cda9;">
+                    {{ $orders->count() }} Active
+                </span>
+            </div>
+
+            <div class="row g-3">
+                @forelse ($orders as $order)
+                    <div class="col-md-6">
+                        <div class="booking-row status-seated">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <span class="table-chip">{{ $order->table?->label ?? 'Table' }}</span>
+                                    <strong class="text-white ms-1">#{{ $order->id }} —
+                                        {{ $order->customer_name }}</strong>
+                                    <small class="d-block mt-1" style="color: #c1a88b;">
+                                        Total: ₹{{ number_format($order->total_amount, 2) }} •
+                                        {{ $order->created_at->diffForHumans() }}
+                                    </small>
+                                </div>
+
+                                <form method="POST" action="{{ route('staff.orders.status', $order) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <select name="status" class="form-select form-select-sm status-select"
+                                        onchange="this.form.submit()">
+                                        @foreach (['pending', 'preparing', 'served', 'paid', 'cancelled'] as $st)
+                                            <option value="{{ $st }}" @selected($order->status === $st)>
+                                                {{ ucfirst($st) }}</option>
+                                        @endforeach
+                                    </select>
+                                </form>
+                            </div>
+
+                            <ul class="small mb-0 ps-3" style="color: #e2e8f0;">
+                                @foreach ($order->items as $line)
+                                    <li>{{ $line->quantity }}× {{ $line->menuItem?->name }}
+                                        (₹{{ number_format($line->unit_price * $line->quantity, 0) }})</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                @empty
+                    <div class="col-12">
+                        <p class="small text-light opacity-75 mb-0">No active table orders right now.</p>
+                    </div>
+                @endforelse
+            </div>
+        </div>
+
         <div class="row g-4">
             <!-- LEFT: Reservations Feed -->
             <div class="col-lg-7">

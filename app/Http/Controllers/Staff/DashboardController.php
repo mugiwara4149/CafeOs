@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Staff;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\MenuItem;
+use App\Models\Order;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +27,13 @@ class DashboardController extends Controller
 
         $menuItems = $cafe->menuItems()->get();
 
-        return view('staff.dashboard', compact('staff', 'cafe', 'bookings', 'menuItems'));
+        $orders = Order::with(['table.room', 'items.menuItem'])
+            ->where('cafe_id', $cafe->id)
+            ->whereNotIn('status', ['paid', 'cancelled'])
+            ->latest()
+            ->get();
+
+        return view('staff.dashboard', compact('staff', 'cafe', 'bookings', 'menuItems', 'orders'));
     }
 
     public function updateBookingStatus(Request $request, Booking $booking): RedirectResponse
