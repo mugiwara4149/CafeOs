@@ -43,13 +43,28 @@ class DashboardController extends Controller
             ->latest()
             ->get();
 
+
+        $teamMembers = $staff->isManager()
+            ? $cafe->staffMembers()->get()
+            : collect();
+
+        $todayShifts = $staff->isManager()
+            ? \App\Models\StaffShift::with('staff')
+                ->where('cafe_id', $cafe->id)
+                ->whereDate('clock_in_at', now()->toDateString())
+                ->latest('clock_in_at')
+                ->get()
+            : collect();
+
         return view('staff.dashboard', compact(
             'staff',
             'cafe',
             'bookings',
             'occupiedByTable',
             'menuItems',
-            'orders'
+            'orders',
+            'teamMembers',
+            'todayShifts'
         ));
     }
 
@@ -214,5 +229,21 @@ class DashboardController extends Controller
         ]);
 
         return back()->with('success', "Updated stock status for {$menuItem->name}.");
+    }
+
+    public function toggleStaffActive(\App\Models\StaffMember $staffMember): RedirectResponse
+    {
+        $manager = Auth::guard('staff')->user();
+        abort_unless($manager->hasPermission('manage_team') && $staffMember->cafe_id === $manager->cafe_id, 403);
+
+        if ($staffMember->isManager()) {
+            return back()->with('error', 'Only the Cafe Owner can change a Manager account.');
+        }
+
+        $staffMember->update([
+            'is_active' => ! $staffMember->is_active,
+        ]);
+
+        return back()->with('success', "Updated duty status for {$staffMember->name}.");
     }
 }

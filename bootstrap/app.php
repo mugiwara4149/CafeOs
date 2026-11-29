@@ -14,6 +14,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
 
+        $middleware->alias([
+            'staff.can' => \App\Http\Middleware\EnsureStaffPermission::class,
+        ]);
+
         $middleware->redirectGuestsTo(function (Request $request) {
             if ($request->is('staff') || $request->is('staff/*')) {
                 return route('staff.login');
@@ -21,7 +25,16 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return route('login');
         });
+
+        $middleware->redirectUsersTo(function (Request $request) {
+            if (Auth::guard('staff')->check() || $request->is('staff') || $request->is('staff/*')) {
+                return route('staff.dashboard');
+            }
+
+            return route('owner.dashboard');
+        });
     })
+    
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

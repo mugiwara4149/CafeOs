@@ -91,29 +91,47 @@ Route::middleware('auth')
     });
 
 // Staff Portal Authentication & Operations
-Route::prefix('staff')->name('staff.')->group(function () {
-    Route::middleware('guest:staff')->group(function () {
-        Route::get('/login', [StaffAuthController::class, 'showLogin'])->name('login');
-        Route::post('/login', [StaffAuthController::class, 'login'])->name('login.submit');
-    });
-
-    Route::middleware('auth:staff')->group(function () {
+Route::middleware('auth:staff')->group(function () {
         Route::get('/dashboard', [StaffDashboardController::class, 'index'])->name('dashboard');
-        Route::patch('/bookings/{booking}/status', [StaffDashboardController::class, 'updateBookingStatus'])->name('bookings.status');
-        Route::patch('/menu/{menuItem}/toggle', [StaffDashboardController::class, 'toggleMenuItem'])->name('menu.toggle');
 
-        // Shift Clock-In / Clock-Out & Live Waiter Calls
+        // Shift Clock-In / Clock-Out (All Staff Roles)
         Route::post('/shift/clock-in', [StaffShiftController::class, 'clockIn'])->name('shift.clock-in');
         Route::post('/shift/clock-out', [StaffShiftController::class, 'clockOut'])->name('shift.clock-out');
-        Route::get('/live-calls', [StaffShiftController::class, 'liveCalls'])->name('calls.live');
-        Route::patch('/calls/{tableCall}/resolve', [TableCallController::class, 'resolve'])->name('calls.resolve');
-        Route::patch('/orders/{order}/status', [TableOrderController::class, 'updateStatus'])->name('orders.status');
 
-        // Staff Table Occupancy & Walk-In Order Entry
-        Route::post('/tables/{table}/occupy', [StaffDashboardController::class, 'occupyTable'])->name('tables.occupy');
-        Route::post('/tables/{table}/free', [StaffDashboardController::class, 'freeTable'])->name('tables.free');
-        Route::post('/orders', [StaffDashboardController::class, 'storeOrder'])->name('orders.store');
+        // Tables & Reservations
+        Route::middleware('staff.can:manage_tables')->group(function () {
+            Route::post('/tables/{table}/occupy', [StaffDashboardController::class, 'occupyTable'])->name('tables.occupy');
+            Route::post('/tables/{table}/free', [StaffDashboardController::class, 'freeTable'])->name('tables.free');
+        });
+
+        Route::patch('/bookings/{booking}/status', [StaffDashboardController::class, 'updateBookingStatus'])
+            ->middleware('staff.can:manage_bookings')
+            ->name('bookings.status');
+
+        // Orders & Kitchen/Billing Workflow
+        Route::post('/orders', [StaffDashboardController::class, 'storeOrder'])
+            ->middleware('staff.can:take_orders')
+            ->name('orders.store');
+
+        Route::patch('/orders/{order}/status', [TableOrderController::class, 'updateStatus'])
+            ->middleware('staff.can:prepare_orders|settle_bills')
+            ->name('orders.status');
+
+        // Live Waiter / Water / Bill Calls
+        Route::middleware('staff.can:resolve_calls')->group(function () {
+            Route::get('/live-calls', [StaffShiftController::class, 'liveCalls'])->name('calls.live');
+            Route::patch('/calls/{tableCall}/resolve', [TableCallController::class, 'resolve'])->name('calls.resolve');
+        });
+
+        // Menu Availability
+        Route::patch('/menu/{menuItem}/toggle', [StaffDashboardController::class, 'toggleMenuItem'])
+            ->middleware('staff.can:toggle_menu')
+            ->name('menu.toggle');
+
+        // Manager-Only Team Supervision
+        Route::patch('/team/{staffMember}/toggle', [StaffDashboardController::class, 'toggleStaffActive'])
+            ->middleware('staff.can:manage_team')
+            ->name('team.toggle');
 
         Route::post('/logout', [StaffAuthController::class, 'logout'])->name('logout');
     });
-});

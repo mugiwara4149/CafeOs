@@ -66,6 +66,14 @@ class TableOrderController extends Controller
             'status' => ['required', 'in:pending,preparing,served,paid,cancelled'],
         ]);
 
+        if (in_array($validated['status'], ['paid', 'cancelled'], true) && ! $staff->hasPermission('settle_bills')) {
+            return back()->with('error', 'Only a Manager or Cashier can mark orders as Paid or Cancelled.');
+        }
+
+        if (in_array($validated['status'], ['pending', 'preparing', 'served'], true) && ! $staff->hasPermission('prepare_orders')) {
+            return back()->with('error', 'Only kitchen/bar staff or a Manager can update preparation status.');
+        }
+
         $order->update([
             'status'              => $validated['status'],
             'handled_by_staff_id' => $staff->id,

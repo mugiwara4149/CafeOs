@@ -11,6 +11,39 @@ class StaffMember extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    public const ROLE_PERMISSIONS = [
+        'Manager' => [
+            'manage_tables',
+            'manage_bookings',
+            'take_orders',
+            'prepare_orders',
+            'settle_bills',
+            'resolve_calls',
+            'toggle_menu',
+            'manage_team',
+        ],
+        'Floor Host' => [
+            'manage_tables',
+            'manage_bookings',
+            'take_orders',
+            'resolve_calls',
+        ],
+        'Barista' => [
+            'prepare_orders',
+            'toggle_menu',
+        ],
+        'Chef' => [
+            'prepare_orders',
+            'toggle_menu',
+        ],
+        'Cashier' => [
+            'manage_tables',
+            'take_orders',
+            'settle_bills',
+            'resolve_calls',
+        ],
+    ];
+
     protected $fillable = [
         'cafe_id',
         'name',
@@ -36,6 +69,20 @@ class StaffMember extends Authenticatable
             'plain_password' => 'encrypted',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function isManager(): bool
+    {
+        return $this->role === 'Manager';
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        if ($this->isManager()) {
+            return true;
+        }
+
+        return in_array($permission, self::ROLE_PERMISSIONS[$this->role] ?? [], true);
     }
 
     public function getViewablePasswordAttribute(): ?string
