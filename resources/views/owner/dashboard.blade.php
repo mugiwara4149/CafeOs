@@ -109,9 +109,14 @@
                                     Live Site ↗
                                 </a>
                             </div>
-                            <div class="col-12">
+                            <div class="col-6">
                                 <a href="{{ route('owner.staff.index', $cafe) }}" class="hero-btn secondary-btn w-100">
-                                    Manage Staff Team
+                                    Staff Team
+                                </a>
+                            </div>
+                            <div class="col-6">
+                                <a href="{{ route('owner.analytics.index', $cafe) }}" class="hero-btn secondary-btn w-100">
+                                    📊 Analytics
                                 </a>
                             </div>
                             <div class="col-12">
@@ -120,7 +125,6 @@
                                 </a>
                             </div>
                         </div>
-
                     </div>
 
                 </div>

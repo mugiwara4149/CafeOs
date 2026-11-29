@@ -246,4 +246,64 @@ class DashboardController extends Controller
 
         return back()->with('success', "Updated duty status for {$staffMember->name}.");
     }
+
+    public function liveFeed(): \Illuminate\Http\JsonResponse
+    {
+        $staff = Auth::guard('staff')->user();
+
+        $calls = $staff->hasPermission('resolve_calls')
+            ? \App\Models\TableCall::with('table.room')
+                ->where('cafe_id', $staff->cafe_id)
+                ->where('status', 'pending')
+                ->latest()
+                ->get()
+                ->map(fn ($call) => [
+                    'id'           => $call->id,
+                    'table_label'  => $call->table?->label ?? 'Table',
+                    'room_name'    => $call->table?->room?->name ?? 'Floor',
+                    'request_type' => $call->request_type,
+                    'created_ago'  => $call->created_at->diffForHumans(),
+                    'resolve_url'  => route('staff.calls.resolve', $call->id),
+                ])
+            : collect();
+
+        $orders = ($staff->hasPermission('prepare_orders') || $staff->hasPermission('settle_bills'))
+            ? Order::with(['table.room', 'items.menuItem'])
+                ->where('cafe_id', $staff->cafe_id)
+                ->whereNotIn('status', ['paid', 'cancelled'])
+                ->latest()
+                ->get()
+                ->map(fn (Order $order) => [
+                    'id'           => $order->id,
+                    'table_label'  => $order->table?->label ?? 'Counter',
+                    'customer'     => $order->customer_name,
+                    'status'       => $order->status,
+                    'total_amount' => number_format((float) $order->total_amount, 2),
+                    'created_ago'  => $order->created_at->diffForHumans(),
+                    'status_url'   => route('staff.orders.status', $order),
+                    'receipt_url'  => route('staff.orders.receipt', $order),
+                    'items'        => $order->items->map(fn ($line) => [
+                        'qty'   => $line->quantity,
+                        'name'  => $line->menuItem?->name ?? 'Item',
+                        'total' => number_format((float) ($line->unit_price * $line->quantity), 0),
+                        'notes' => $line->notes,
+                    ])->values(),
+                ])
+            : collect();
+
+        return response()->json([
+            'calls'  => $calls,
+            'orders' => $orders,
+        ]);
+    }
+
+    public function receipt(Order $order): View
+    {
+        $staff = Auth::guard('staff')->user();
+        abort_unless($order->cafe_id === $staff->cafe_id, 403);
+
+        $order->load(['cafe', 'table.room', 'items.menuItem']);
+
+        return view('staff.receipt', compact('order', 'staff'));
+    }
 }

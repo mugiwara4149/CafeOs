@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Cafe;
 use App\Models\FloorElement;
+use App\Models\Order;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -47,7 +49,6 @@ class PublicCafeController extends Controller
             if ($scannedTable) {
                 session(["active_table_{$cafe->id}" => $scannedTable->id]);
 
-                // Automatically mark this table as Occupied (seated) if not already active today
                 $alreadyOccupied = Booking::where('cafe_id', $cafe->id)
                     ->where('floor_element_id', $scannedTable->id)
                     ->whereDate('booking_date', now()->toDateString())
@@ -69,11 +70,31 @@ class PublicCafeController extends Controller
             }
         }
 
-        $timeSlots = ['09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00'];
-        $selectedDate = $request->query('date', now()->toDateString());
-        $selectedSlot = $request->query('slot', '19:00');
+        $tableOrders = $scannedTable
+            ? Order::with('items.menuItem')
+                ->where('cafe_id', $cafe->id)
+                ->where('floor_element_id', $scannedTable->id)
+                ->whereDate('created_at', now()->toDateString())
+                ->whereNotIn('status', ['paid', 'cancelled'])
+                ->latest()
+                ->get()
+            : collect();
 
-        // Tables currently occupied (seated today) or booked for the selected slot
+        $allSlots = $cafe->generateTimeSlots();
+        $selectedDate = $request->query('date', now()->toDateString());
+
+        $timeSlots = $selectedDate === now()->toDateString()
+            ? array_values(array_filter($allSlots, fn ($s) => $s > now()->format('H:i')))
+            : $allSlots;
+
+        if (empty($timeSlots)) {
+            $timeSlots = $allSlots;
+        }
+
+        $selectedSlot = in_array($request->query('slot'), $timeSlots, true)
+            ? $request->query('slot')
+            : $timeSlots[0];
+
         $occupiedTableIds = Booking::where('cafe_id', $cafe->id)
             ->whereDate('booking_date', now()->toDateString())
             ->where('status', 'seated')
@@ -92,11 +113,41 @@ class PublicCafeController extends Controller
         return view('cafes.show', compact(
             'cafe',
             'scannedTable',
+            'tableOrders',
             'timeSlots',
             'selectedDate',
             'selectedSlot',
             'occupiedTableIds',
             'bookedTableIds'
         ));
+    }
+
+    public function tableStatus(Request $request, Cafe $cafe): JsonResponse
+    {
+        $tableId = (int) $request->query('table');
+
+        $orders = Order::with('items.menuItem')
+            ->where('cafe_id', $cafe->id)
+            ->where('floor_element_id', $tableId)
+            ->whereDate('created_at', now()->toDateString())
+            ->whereNotIn('status', ['paid', 'cancelled'])
+            ->latest()
+            ->get()
+            ->map(fn (Order $order) => [
+                'id'           => $order->id,
+                'status'       => $order->status,
+                'total_amount' => (float) $order->total_amount,
+                'created_ago'  => $order->created_at->diffForHumans(),
+                'items'        => $order->items->map(fn ($line) => [
+                    'name'  => $line->menuItem?->name ?? 'Item',
+                    'qty'   => $line->quantity,
+                    'notes' => $line->notes,
+                ])->values(),
+            ]);
+
+        return response()->json([
+            'orders'    => $orders,
+            'tab_total' => $orders->sum('total_amount'),
+        ]);
     }
 }

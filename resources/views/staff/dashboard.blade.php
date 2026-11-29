@@ -176,7 +176,8 @@
                         <span class="hero-label d-block">LIVE FLOOR STATUS</span>
                         <h4 class="mb-0" style="color: #e6cda9;">Tables &amp; Guest Labels</h4>
                     </div>
-                    <small style="color: #94a3b8;">Seat walk-ins with a custom label or free a table when guests leave</small>
+                    <small style="color: #94a3b8;">Seat walk-ins with a custom label or free a table when guests
+                        leave</small>
                 </div>
 
                 <div class="row g-3">
@@ -236,7 +237,8 @@
                         @endforeach
                     @empty
                         <div class="col-12">
-                            <p class="small text-light opacity-75 mb-0">No tables configured yet. Add rooms and tables in the
+                            <p class="small text-light opacity-75 mb-0">No tables configured yet. Add rooms and tables in
+                                the
                                 Owner Dashboard.</p>
                         </div>
                     @endforelse
@@ -320,7 +322,8 @@
                                 <strong style="color: #c1a88b;" id="staffCartTotal">₹0</strong>
                             </div>
 
-                            <button type="submit" id="staffSubmitOrderBtn" class="hero-btn primary-btn w-100 py-2" disabled>
+                            <button type="submit" id="staffSubmitOrderBtn" class="hero-btn primary-btn w-100 py-2"
+                                disabled>
                                 Send Order to Kitchen
                             </button>
                         </form>
@@ -413,7 +416,8 @@
                         <div class="cafe-card h-100">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h4 class="mb-0" style="color: #e6cda9;">Table Reservations</h4>
-                                <span class="badge rounded-pill" style="background: rgba(193,168,139,0.2); color: #e6cda9;">
+                                <span class="badge rounded-pill"
+                                    style="background: rgba(193,168,139,0.2); color: #e6cda9;">
                                     {{ $bookings->count() }} Total
                                 </span>
                             </div>
@@ -426,13 +430,16 @@
                                                 <div class="d-flex align-items-center gap-2">
                                                     <strong class="text-white fs-6">{{ $booking->customer_name }}</strong>
                                                     <span class="table-chip">
-                                                        {{ $booking->table?->label ?? 'Table' }} ({{ $booking->guest_count }}p)
+                                                        {{ $booking->table?->label ?? 'Table' }}
+                                                        ({{ $booking->guest_count }}p)
                                                     </span>
                                                 </div>
                                                 <small class="d-block mt-1" style="color: #94a3b8;">
                                                     {{ $booking->booking_date->format('D, M d') }} at
-                                                    <strong class="text-light">{{ date('g:i A', strtotime($booking->time_slot)) }}</strong>
-                                                    • {{ $booking->table?->room?->name }} • 📞 {{ $booking->customer_phone }}
+                                                    <strong
+                                                        class="text-light">{{ date('g:i A', strtotime($booking->time_slot)) }}</strong>
+                                                    • {{ $booking->table?->room?->name }} • 📞
+                                                    {{ $booking->customer_phone }}
                                                 </small>
                                             </div>
 
@@ -453,7 +460,8 @@
                                 @empty
                                     <div class="empty-state-card py-5">
                                         <p class="mb-1 fw-semibold text-white">No upcoming reservations right now</p>
-                                        <small style="color: #94a3b8;">New table bookings from your QR storefront will appear here
+                                        <small style="color: #94a3b8;">New table bookings from your QR storefront will
+                                            appear here
                                             automatically.</small>
                                     </div>
                                 @endforelse
@@ -633,73 +641,137 @@
 
     @if ($staff->hasPermission('take_orders'))
         <script>
-            const staffCart = new Map();
-            const staffCartList = document.getElementById('staffCartList');
-            const staffCartTotal = document.getElementById('staffCartTotal');
-            const staffSubmitBtn = document.getElementById('staffSubmitOrderBtn');
+            let knownCallIds = new Set(@json($pendingCalls->pluck('id')));
+            let knownOrderIds = new Set(@json($orders->pluck('id')));
+            let audioCtx = null;
+            const canPrepare = @json($staff->hasPermission('prepare_orders'));
+            const canSettle = @json($staff->hasPermission('settle_bills'));
 
-            function renderStaffCart() {
-                if (!staffCartList) return;
-                if (staffCart.size === 0) {
-                    staffCartList.innerHTML = '<small class="text-light opacity-75">Tap <strong>+ Add</strong> on menu items to build an order.</small>';
-                    staffCartTotal.textContent = '₹0';
-                    staffSubmitBtn.disabled = true;
-                    return;
-                }
+            document.getElementById('enableSoundBtn')?.addEventListener('click', function() {
+                audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+                playServiceBell();
+                this.textContent = '🔔 Bell Active';
+            });
 
-                let total = 0;
-                let idx = 0;
-                staffCartList.innerHTML = '';
-
-                staffCart.forEach((item, id) => {
-                    total += item.price * item.qty;
-                    const row = document.createElement('div');
-                    row.className = 'd-flex justify-content-between align-items-center py-1 px-2 rounded';
-                    row.style.background = 'rgba(15, 72, 129, 0.55)';
-                    row.innerHTML = `
-                        <div class="small">
-                            <strong class="text-white">${item.name}</strong>
-                            <span style="color: #c1a88b;"> × ${item.qty}</span>
-                            <input type="hidden" name="items[${idx}][id]" value="${id}">
-                            <input type="hidden" name="items[${idx}][qty]" value="${item.qty}">
-                        </div>
-                        <div class="d-flex align-items-center gap-1">
-                            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="staffUpdateQty('${id}', -1)">−</button>
-                            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="staffUpdateQty('${id}', 1)">+</button>
-                        </div>
-                    `;
-                    staffCartList.appendChild(row);
-                    idx++;
+            function playServiceBell() {
+                if (!audioCtx) return;
+                [880, 1174.66].forEach((freq, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + i * 0.18);
+                    gain.gain.setValueAtTime(0.18, audioCtx.currentTime + i * 0.18);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.18 + 0.5);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(audioCtx.currentTime + i * 0.18);
+                    osc.stop(audioCtx.currentTime + i * 0.18 + 0.5);
                 });
-
-                staffCartTotal.textContent = '₹' + total.toFixed(0);
-                staffSubmitBtn.disabled = false;
             }
 
-            window.staffUpdateQty = function(id, delta) {
-                const current = staffCart.get(id);
-                if (!current) return;
-                current.qty += delta;
-                if (current.qty <= 0) staffCart.delete(id);
-                renderStaffCart();
-            };
+            setInterval(async () => {
+                try {
+                    const res = await fetch('{{ route('staff.live-feed') }}', {
+                        headers: {
+                            'Accept': 'application/json'
+                        }
+                    });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    const csrf = document.querySelector('meta[name="csrf-token"]')?.content ||
+                        '{{ csrf_token() }}';
 
-            document.querySelectorAll('.staff-add-item-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const id = btn.dataset.id;
-                    const existing = staffCart.get(id);
-                    if (existing) {
-                        existing.qty += 1;
-                    } else {
-                        staffCart.set(id, {
-                            name: btn.dataset.name,
-                            price: parseFloat(btn.dataset.price),
-                            qty: 1
-                        });
+                    let hasNew = false;
+                    (data.calls || []).forEach(c => {
+                        if (!knownCallIds.has(c.id)) hasNew = true;
+                    });
+                    (data.orders || []).forEach(o => {
+                        if (!knownOrderIds.has(o.id)) hasNew = true;
+                    });
+                    knownCallIds = new Set((data.calls || []).map(c => c.id));
+                    knownOrderIds = new Set((data.orders || []).map(o => o.id));
+                    if (hasNew) playServiceBell();
+
+                    // Update Live Calls if visible for role
+                    const callsCard = document.getElementById('liveCallsCard');
+                    const callsList = document.getElementById('liveCallsList');
+                    const callsCount = document.getElementById('liveCallsCount');
+                    if (callsCard && callsList && data.calls) {
+                        callsCount.textContent = data.calls.length;
+                        callsCard.style.display = data.calls.length > 0 ? '' : 'none';
+                        callsList.innerHTML = data.calls.map(c => {
+                            const badge = c.request_type === 'bill' ? '🧾 Request Bill' :
+                                (c.request_type === 'water' ? '💧 Water / Cutlery' : '🔔 Call Waiter');
+                            return `
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 d-flex justify-content-between align-items-center gap-2"
+                                 style="background: rgba(193, 168, 139, 0.14); border: 1px solid #c1a88b;">
+                                <div>
+                                    <span class="badge text-uppercase mb-1" style="background: #c1a88b; color: #062240;">${badge}</span>
+                                    <h5 class="text-white fw-bold mb-0">${c.table_label} <small class="fw-normal" style="color: #cbd5e1;">(${c.room_name})</small></h5>
+                                    <small style="color: #c1a88b;">${c.created_ago}</small>
+                                </div>
+                                <form method="POST" action="${c.resolve_url}">
+                                    <input type="hidden" name="_token" value="${csrf}">
+                                    <input type="hidden" name="_method" value="PATCH">
+                                    <button type="submit" class="hero-btn primary-btn py-2 px-3">✓ Resolve</button>
+                                </form>
+                            </div>
+                        </div>`;
+                        }).join('');
                     }
-                    renderStaffCart();
-                });
-            });
+
+                    // Update Live Orders if visible for role
+                    const ordersGrid = document.getElementById('liveOrdersGrid');
+                    if (ordersGrid && data.orders) {
+                        if (data.orders.length === 0) {
+                            ordersGrid.innerHTML =
+                                '<div class="col-12"><p class="small text-light opacity-75 mb-0">No active table orders right now.</p></div>';
+                        } else {
+                            ordersGrid.innerHTML = data.orders.map(o => {
+                                let opts =
+                                    `<option value="${o.status}" selected disabled>${o.status[0].toUpperCase() + o.status.slice(1)}</option>`;
+                                if (canPrepare)['pending', 'preparing', 'served'].forEach(st => {
+                                    if (st !== o.status) opts +=
+                                        `<option value="${st}">${st[0].toUpperCase() + st.slice(1)}</option>`;
+                                });
+                                if (canSettle)['paid', 'cancelled'].forEach(st => {
+                                    if (st !== o.status) opts +=
+                                        `<option value="${st}">${st[0].toUpperCase() + st.slice(1)}</option>`;
+                                });
+
+                                const lines = o.items.map(i =>
+                                    `<li>${i.qty}× ${i.name} (₹${i.total})${i.notes ? ` <em style="color: #c1a88b;">(${i.notes})</em>` : ''}</li>`
+                                ).join('');
+
+                                return `
+                            <div class="col-md-6">
+                                <div class="booking-row status-seated">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                        <div>
+                                            <span class="table-chip">${o.table_label}</span>
+                                            <strong class="text-white ms-1">#${o.id} — ${o.customer}</strong>
+                                            <small class="d-block mt-1" style="color: #c1a88b;">
+                                                Status: <strong class="text-uppercase">${o.status}</strong> • Total: ₹${o.total_amount} • ${o.created_ago}
+                                            </small>
+                                        </div>
+                                        <div class="d-flex gap-1 align-items-center">
+                                            <a href="${o.receipt_url}" target="_blank" class="btn btn-sm btn-outline-light">🖨️</a>
+                                            <form method="POST" action="${o.status_url}">
+                                                <input type="hidden" name="_token" value="${csrf}">
+                                                <input type="hidden" name="_method" value="PATCH">
+                                                <select name="status" class="form-select form-select-sm status-select" onchange="this.form.submit()">${opts}</select>
+                                            </form>
+                                        </div>
+                                    </div>
+                                    <ul class="small mb-0 ps-3" style="color: #e2e8f0;">${lines}</ul>
+                                </div>
+                            </div>`;
+                            }).join('');
+                        }
+                    }
+                } catch (e) {}
+            }, 8000);
         </script>
     @endif
 @endsection

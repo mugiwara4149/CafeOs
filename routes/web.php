@@ -18,6 +18,7 @@ use App\Http\Controllers\StaffShiftController;
 use App\Http\Controllers\TableCallController;
 use App\Http\Controllers\TableOrderController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controller\Owner\AnalyticsController;
 
 // Public Homepage & Cafe Directory
 Route::get('/', [PublicCafeController::class, 'index'])->name('welcome');
@@ -27,6 +28,7 @@ Route::get('/cafes/{cafe:slug}', [PublicCafeController::class, 'show'])->name('c
 Route::post('/cafes/{cafe:slug}/book', [BookingController::class, 'store'])->name('cafes.book');
 Route::post('/cafes/{cafe:slug}/call-waiter', [TableCallController::class, 'store'])->name('cafes.call-waiter');
 Route::post('/cafes/{cafe:slug}/order', [TableOrderController::class, 'store'])->name('cafes.orders.store');
+Route::get('/cafes/{cafe:slug}/table-status', [PublicCafeController::class, 'tableStatus'])->name('cafes.table-status');
 
 Route::get('/login', function () {
     return redirect()->route('welcome')->with('open_modal', 'login');
@@ -86,6 +88,8 @@ Route::middleware('auth')
         Route::patch('/cafes/{cafe}/staff/{staffMember}/toggle', [StaffController::class, 'toggleActive'])->name('staff.toggle');
         Route::delete('/cafes/{cafe}/staff/{staffMember}', [StaffController::class, 'destroy'])->name('staff.destroy');
 
+        Route::get('/cafes/{cafe}/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+
         // Printable Table QR Codes
         Route::get('/cafes/{cafe}/qr-codes', function (\App\Models\Cafe $cafe) {
             abort_unless($cafe->owner_id === auth()->id(), 403);
@@ -143,6 +147,11 @@ Route::prefix('staff')->name('staff.')->group(function () {
         Route::patch('/team/{staffMember}/toggle', [StaffDashboardController::class, 'toggleStaffActive'])
             ->middleware('staff.can:manage_team')
             ->name('team.toggle');
+
+        Route::get('/live-feed', [StaffDashboardController::class, 'liveFeed'])->name('live-feed');
+        Route::get('/orders/{order}/receipt', [StaffDashboardController::class, 'receipt'])
+            ->middleware('staff.can:prepare_orders|settle_bills')
+            ->name('orders.receipt');
 
         Route::post('/logout', [StaffAuthController::class, 'logout'])->name('logout');
     });

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Booking;
 use App\Models\Cafe;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -21,6 +22,7 @@ class TableOrderController extends Controller
             'items'            => ['required', 'array', 'min:1'],
             'items.*.id'       => ['required', 'exists:menu_items,id'],
             'items.*.qty'      => ['required', 'integer', 'min:1', 'max:20'],
+            'items.*.notes'    => ['nullable', 'string', 'max:120'],
         ]);
 
         DB::transaction(function () use ($cafe, $validated) {
@@ -39,13 +41,13 @@ class TableOrderController extends Controller
                     ->where('is_available', true)
                     ->findOrFail($entry['id']);
 
-                $lineTotal = $menuItem->price * $entry['qty'];
-                $total += $lineTotal;
+                $total += $menuItem->price * $entry['qty'];
 
                 $order->items()->create([
                     'menu_item_id' => $menuItem->id,
                     'quantity'     => $entry['qty'],
                     'unit_price'   => $menuItem->price,
+                    'notes'        => trim($entry['notes'] ?? '') ?: null,
                 ]);
             }
 
@@ -54,7 +56,7 @@ class TableOrderController extends Controller
 
         return redirect()
             ->route('cafes.show', ['cafe' => $cafe->slug, 'table' => $validated['floor_element_id']])
-            ->with('success', 'Your order has been sent to the kitchen!');
+            ->with('success', 'Order sent to the kitchen! Track its live status on the right.');
     }
 
     public function updateStatus(Request $request, Order $order): RedirectResponse
@@ -83,6 +85,23 @@ class TableOrderController extends Controller
             StaffShift::where('staff_id', $staff->id)
                 ->whereNull('clock_out_at')
                 ->increment('orders_served');
+        }
+
+        // Linked Checkout: if Paid and no unpaid orders remain on this table, free the table automatically
+        if ($validated['status'] === 'paid' && $order->floor_element_id) {
+            $remainingUnpaid = Order::where('cafe_id', $staff->cafe_id)
+                ->where('floor_element_id', $order->floor_element_id)
+                ->whereDate('created_at', now()->toDateString())
+                ->whereNotIn('status', ['paid', 'cancelled'])
+                ->exists();
+
+            if (! $remainingUnpaid) {
+                Booking::where('cafe_id', $staff->cafe_id)
+                    ->where('floor_element_id', $order->floor_element_id)
+                    ->whereDate('booking_date', now()->toDateString())
+                    ->where('status', 'seated')
+                    ->update(['status' => 'completed']);
+            }
         }
 
         return back()->with('success', "Order #{$order->id} marked as {$validated['status']}.");

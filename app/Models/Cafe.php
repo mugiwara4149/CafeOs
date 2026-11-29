@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +25,10 @@ class Cafe extends Model
         'font_family',
         'contact_phone',
         'contact_email',
+        'upi_id',
+        'opening_time',
+        'closing_time',
+        'slot_duration',
         'address',
         'city',
         'state',
@@ -35,8 +40,32 @@ class Cafe extends Model
     protected function casts(): array
     {
         return [
-            'is_active' => 'boolean',
+            'is_active'     => 'boolean',
+            'slot_duration' => 'integer',
         ];
+    }
+
+    public function generateTimeSlots(): array
+    {
+        try {
+            $start = Carbon::createFromFormat('H:i',$this->opening_time ?: '09:00');
+            $end = Carbon::createFromFormat('H:i',$this->closing_time ?: '22:00');
+            $step = max(30, min(240, (int) ($this->slot_duration ?: 120)));
+
+            if ($end->lte($start)) {
+                $end =$start->copy()->addHours(12);
+            }
+
+            $slots = [];
+            while ($start->lt($end)) {
+                $slots[] =$start->format('H:i');
+                $start->addMinutes($step);
+            }
+
+            return $slots ?: ['09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00'];
+        } catch (\Throwable) {
+            return ['09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00'];
+        }
     }
 
     public function owner(): BelongsTo
@@ -49,7 +78,7 @@ class Cafe extends Model
         return $this->hasMany(Room::class)->orderBy('sort_order');
     }
 
-   public function bookings(): HasMany
+    public function bookings(): HasMany
     {
         return $this->hasMany(Booking::class);
     }
@@ -64,5 +93,8 @@ class Cafe extends Model
         return $this->hasMany(StaffMember::class)->orderBy('role')->orderBy('name');
     }
 
-    
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
 }

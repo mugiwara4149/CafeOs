@@ -10,7 +10,7 @@
                 <a href="{{ route('owner.dashboard') }}" class="text-decoration-none" style="color: #c1a88b;">
                     ← Back to Dashboard
                 </a>
-                <h1 class="mt-2">Manage & Customize: {{ $cafe->name }}</h1>
+                <h1 class="mt-2">Manage &amp; Customize: {{ $cafe->name }}</h1>
                 <p class="dashboard-subtitle">Edit your cafe details and customize your website colors, font, and branding.
                 </p>
             </div>
@@ -41,7 +41,7 @@
                     @csrf
                     @method('PUT')
 
-                    <h3 style="color: #c1a88b;">1. Branding & Storefront Text</h3>
+                    <h3 style="color: #c1a88b;">1. Branding &amp; Storefront Text</h3>
 
                     <div class="mb-3">
                         <label class="form-label text-light">Cafe Name</label>
@@ -75,7 +75,7 @@
                     <hr style="border-color: #c1a88b40;">
 
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h3 class="mb-0" style="color: #c1a88b;">2. Website Theme Colors & Font</h3>
+                        <h3 class="mb-0" style="color: #c1a88b;">2. Website Theme Colors &amp; Font</h3>
                         <button type="button" id="resetColorsBtn" class="btn btn-sm"
                             style="border: 1px solid #c1a88b; color: #e6cda9;">
                             ↺ Default Colors
@@ -96,7 +96,7 @@
                                 value="{{ old('secondary_color', $cafe->secondary_color) }}">
                         </div>
                         <div class="col-4">
-                            <label class="form-label text-light small">Accent & Buttons</label>
+                            <label class="form-label text-light small">Accent &amp; Buttons</label>
                             <input type="color" id="inputAccent" name="accent_color"
                                 class="form-control form-control-color w-100"
                                 value="{{ old('accent_color', $cafe->accent_color) }}">
@@ -116,7 +116,7 @@
 
                     <hr style="border-color: #c1a88b40;">
 
-                    <h3 style="color: #c1a88b;">3. Contact, Address & Visibility</h3>
+                    <h3 style="color: #c1a88b;">3. Contact, Hours, UPI &amp; Address</h3>
 
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
@@ -128,6 +128,37 @@
                             <label class="form-label text-light">Public Email</label>
                             <input type="email" name="contact_email" class="form-control"
                                 value="{{ old('contact_email', $cafe->contact_email) }}">
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-light">UPI ID (For Table Bill QR)</label>
+                            <input type="text" name="upi_id" class="form-control" placeholder="e.g. yourcafe@upi"
+                                value="{{ old('upi_id', $cafe->upi_id) }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-light">Booking Slot Duration</label>
+                            <select name="slot_duration" class="form-select">
+                                @foreach ([60 => '1 Hour', 90 => '1.5 Hours', 120 => '2 Hours', 180 => '3 Hours'] as $mins => $label)
+                                    <option value="{{ $mins }}" @selected((int) old('slot_duration', $cafe->slot_duration ?? 120) === $mins)>
+                                        {{ $label }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-light">Opening Time</label>
+                            <input type="time" name="opening_time" class="form-control"
+                                value="{{ old('opening_time', $cafe->opening_time ?? '09:00') }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-light">Closing Time</label>
+                            <input type="time" name="closing_time" class="form-control"
+                                value="{{ old('closing_time', $cafe->closing_time ?? '22:00') }}" required>
                         </div>
                     </div>
 
@@ -332,6 +363,7 @@
             document.getElementById('inputFont').addEventListener('change', (e) => {
                 preview.style.fontFamily = `'${e.target.value}', serif`;
             });
+
             document.getElementById('resetColorsBtn')?.addEventListener('click', () => {
                 const defaults = {
                     inputPrimary: '#09315a',
@@ -343,7 +375,6 @@
                     const input = document.getElementById(id);
                     if (input) {
                         input.value = hex;
-                        // Trigger the existing 'input' listener so the Live Preview updates automatically
                         input.dispatchEvent(new Event('input'));
                     }
                 });
