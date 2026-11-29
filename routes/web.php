@@ -16,13 +16,13 @@ use App\Http\Controllers\Staff\AuthController as StaffAuthController;
 use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
 use App\Http\Controllers\StaffShiftController;
 use App\Http\Controllers\TableCallController;
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\TableOrderController;
+use Illuminate\Support\Facades\Route;
 
 // Public Homepage & Cafe Directory
 Route::get('/', [PublicCafeController::class, 'index'])->name('welcome');
 
-// Individual Customized Cafe Storefront, Booking & Table Waiter Calls
+// Individual Customized Cafe Storefront, Booking, Ordering & Table Waiter Calls
 Route::get('/cafes/{cafe:slug}', [PublicCafeController::class, 'show'])->name('cafes.show');
 Route::post('/cafes/{cafe:slug}/book', [BookingController::class, 'store'])->name('cafes.book');
 Route::post('/cafes/{cafe:slug}/call-waiter', [TableCallController::class, 'store'])->name('cafes.call-waiter');
@@ -44,6 +44,10 @@ Route::post('/register', [RegisteredUserController::class, 'store'])->name('regi
 Route::get('/about', function () {
     return view('about');
 })->name('about');
+
+// Convenience Portal Redirects
+Route::redirect('/owner', '/owner/dashboard');
+Route::redirect('/staff', '/staff/dashboard');
 
 // Owner Portal Routes
 Route::middleware('auth')
@@ -82,6 +86,7 @@ Route::middleware('auth')
         Route::patch('/cafes/{cafe}/staff/{staffMember}/toggle', [StaffController::class, 'toggleActive'])->name('staff.toggle');
         Route::delete('/cafes/{cafe}/staff/{staffMember}', [StaffController::class, 'destroy'])->name('staff.destroy');
 
+        // Printable Table QR Codes
         Route::get('/cafes/{cafe}/qr-codes', function (\App\Models\Cafe $cafe) {
             abort_unless($cafe->owner_id === auth()->id(), 403);
             $cafe->load('rooms.tables');
@@ -90,8 +95,14 @@ Route::middleware('auth')
         })->name('cafes.qr');
     });
 
-// Staff Portal Authentication & Operations
-Route::middleware('auth:staff')->group(function () {
+// Staff Portal Authentication & Role-Based Operations
+Route::prefix('staff')->name('staff.')->group(function () {
+    Route::middleware('guest:staff')->group(function () {
+        Route::get('/login', [StaffAuthController::class, 'showLogin'])->name('login');
+        Route::post('/login', [StaffAuthController::class, 'login'])->name('login.submit');
+    });
+
+    Route::middleware('auth:staff')->group(function () {
         Route::get('/dashboard', [StaffDashboardController::class, 'index'])->name('dashboard');
 
         // Shift Clock-In / Clock-Out (All Staff Roles)
@@ -135,3 +146,4 @@ Route::middleware('auth:staff')->group(function () {
 
         Route::post('/logout', [StaffAuthController::class, 'logout'])->name('logout');
     });
+});
