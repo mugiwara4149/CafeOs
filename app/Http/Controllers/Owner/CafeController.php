@@ -77,7 +77,11 @@ class CafeController extends Controller
             'font_family' => ['required', 'string', 'max:100'],
             'logo' => ['nullable', 'image', 'max:2048'],
             'banner' => ['nullable', 'image', 'max:4096'],
+            'opening_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'closing_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
         ]);
+
+        
 
         // Replace logo if a new image was uploaded
         if ($request->hasFile('logo')) {

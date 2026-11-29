@@ -7,6 +7,10 @@ use App\Models\Booking;
 use App\Models\FloorElement;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\StaffMember;
+use App\Models\StaffShift;
+use App\Models\TableCall;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,7 +31,6 @@ class DashboardController extends Controller
             ->orderBy('time_slot')
             ->get();
 
-        // Active seated bookings mapped by floor_element_id for live table status
         $occupiedByTable = Booking::where('cafe_id', $cafe->id)
             ->whereDate('booking_date', now()->toDateString())
             ->where('status', 'seated')
@@ -43,13 +46,12 @@ class DashboardController extends Controller
             ->latest()
             ->get();
 
-
         $teamMembers = $staff->isManager()
             ? $cafe->staffMembers()->get()
             : collect();
 
         $todayShifts = $staff->isManager()
-            ? \App\Models\StaffShift::with('staff')
+            ? StaffShift::with('staff')
                 ->where('cafe_id', $cafe->id)
                 ->whereDate('clock_in_at', now()->toDateString())
                 ->latest('clock_in_at')
@@ -177,7 +179,6 @@ class DashboardController extends Controller
 
             $order->update(['total_amount' => $total]);
 
-            // Automatically mark the table Occupied if it isn't already seated today
             if ($table) {
                 $alreadySeated = Booking::where('cafe_id', $staff->cafe_id)
                     ->where('floor_element_id', $table->id)
@@ -231,7 +232,7 @@ class DashboardController extends Controller
         return back()->with('success', "Updated stock status for {$menuItem->name}.");
     }
 
-    public function toggleStaffActive(\App\Models\StaffMember $staffMember): RedirectResponse
+    public function toggleStaffActive(StaffMember $staffMember): RedirectResponse
     {
         $manager = Auth::guard('staff')->user();
         abort_unless($manager->hasPermission('manage_team') && $staffMember->cafe_id === $manager->cafe_id, 403);
@@ -247,17 +248,18 @@ class DashboardController extends Controller
         return back()->with('success', "Updated duty status for {$staffMember->name}.");
     }
 
-    public function liveFeed(): \Illuminate\Http\JsonResponse
+    public function liveFeed(): JsonResponse
     {
         $staff = Auth::guard('staff')->user();
+        $cafeId = $staff->cafe_id;
 
         $calls = $staff->hasPermission('resolve_calls')
-            ? \App\Models\TableCall::with('table.room')
-                ->where('cafe_id', $staff->cafe_id)
+            ? TableCall::with('table.room')
+                ->where('cafe_id', $cafeId)
                 ->where('status', 'pending')
                 ->latest()
                 ->get()
-                ->map(fn ($call) => [
+                ->map(fn (TableCall $call) => [
                     'id'           => $call->id,
                     'table_label'  => $call->table?->label ?? 'Table',
                     'room_name'    => $call->table?->room?->name ?? 'Floor',
@@ -269,7 +271,7 @@ class DashboardController extends Controller
 
         $orders = ($staff->hasPermission('prepare_orders') || $staff->hasPermission('settle_bills'))
             ? Order::with(['table.room', 'items.menuItem'])
-                ->where('cafe_id', $staff->cafe_id)
+                ->where('cafe_id', $cafeId)
                 ->whereNotIn('status', ['paid', 'cancelled'])
                 ->latest()
                 ->get()
@@ -291,9 +293,42 @@ class DashboardController extends Controller
                 ])
             : collect();
 
+        $occupiedTables = Booking::where('cafe_id', $cafeId)
+            ->whereDate('booking_date', now()->toDateString())
+            ->where('status', 'seated')
+            ->latest()
+            ->get()
+            ->keyBy('floor_element_id')
+            ->map(fn (Booking $b) => [
+                'table_id'      => $b->floor_element_id,
+                'customer_name' => $b->customer_name,
+            ]);
+
+        $menuStock = MenuItem::where('cafe_id', $cafeId)
+            ->get(['id', 'is_available'])
+            ->mapWithKeys(fn (MenuItem $m) => [$m->id => (bool) $m->is_available]);
+
+        $upcomingCount = Booking::where('cafe_id', $cafeId)
+            ->whereDate('booking_date', '>=', now()->toDateString())
+            ->where('status', 'confirmed')
+            ->count();
+
+        $seatedCount = Booking::where('cafe_id', $cafeId)
+            ->whereDate('booking_date', '>=', now()->toDateString())
+            ->where('status', 'seated')
+            ->count();
+
         return response()->json([
-            'calls'  => $calls,
-            'orders' => $orders,
+            'calls'           => $calls,
+            'orders'          => $orders,
+            'occupied_tables' => $occupiedTables,
+            'menu_stock'      => $menuStock,
+            'kpis'            => [
+                'upcoming' => $upcomingCount,
+                'seated'   => $seatedCount,
+                'in_stock' => $menuStock->filter()->count(),
+                'total_menu' => $menuStock->count(),
+            ],
         ]);
     }
 
@@ -308,21 +343,21 @@ class DashboardController extends Controller
     }
 
     public function tableBill(FloorElement $table): View
-{
-    $staff = Auth::guard('staff')->user();
-    abort_unless($table->room?->cafe_id === $staff->cafe_id, 403);
+    {
+        $staff = Auth::guard('staff')->user();
+        abort_unless($table->room?->cafe_id === $staff->cafe_id, 403);
 
-    $orders = Order::with(['cafe', 'table.room', 'items.menuItem'])
-        ->where('cafe_id', $staff->cafe_id)
-        ->where('floor_element_id', $table->id)
-        ->whereDate('created_at', now()->toDateString())
-        ->whereNotIn('status', ['paid', 'cancelled'])
-        ->orderBy('id')
-        ->get();
+        $orders = Order::with(['cafe', 'table.room', 'items.menuItem'])
+            ->where('cafe_id', $staff->cafe_id)
+            ->where('floor_element_id', $table->id)
+            ->whereDate('created_at', now()->toDateString())
+            ->whereNotIn('status', ['paid', 'cancelled'])
+            ->orderBy('id')
+            ->get();
 
-    $cafe = $staff->cafe;
-    $billTotal = $orders->sum('total_amount');
+        $cafe = $staff->cafe;
+        $billTotal = $orders->sum('total_amount');
 
-    return view('staff.table-bill', compact('cafe', 'table', 'orders', 'billTotal', 'staff'));
-}
+        return view('staff.table-bill', compact('cafe', 'table', 'orders', 'billTotal', 'staff'));
+    }
 }

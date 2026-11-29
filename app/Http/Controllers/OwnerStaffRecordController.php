@@ -6,14 +6,19 @@ use App\Models\Cafe;
 use App\Models\StaffMember;
 use App\Models\StaffShift;
 use App\Models\TableCall;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class OwnerStaffRecordController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $cafe = Cafe::where('owner_id', Auth::id())->firstOrFail();
+        $cafes = Cafe::where('owner_id', Auth::id())->orderBy('name')->get();
+        abort_if($cafes->isEmpty(), 404);
+
+        $selectedId = (int) $request->query('cafe', $cafes->first()->id);
+        $cafe = $cafes->firstWhere('id', $selectedId) ?? $cafes->first();
 
         $staffMembers = StaffMember::where('cafe_id', $cafe->id)->get();
 
@@ -28,6 +33,6 @@ class OwnerStaffRecordController extends Controller
             ->take(15)
             ->get();
 
-        return view('owner.staff-records', compact('cafe', 'staffMembers', 'shifts', 'recentCalls'));
+        return view('owner.staff-records', compact('cafe', 'cafes', 'staffMembers', 'shifts', 'recentCalls'));
     }
 }
