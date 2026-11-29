@@ -63,8 +63,8 @@ class CafeController extends Controller
             'contact_phone' => ['nullable', 'string', 'max:20'],
             'contact_email' => ['nullable', 'email', 'max:255'],
             'upi_id' => ['nullable', 'string', 'max:100'],
-            'opening_time' => ['required', 'date_format:H:i'],
-            'closing_time' => ['required', 'date_format:H:i'],
+            'opening_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'closing_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'slot_duration' => ['required', 'integer', 'min:30', 'max:240'],
             'address' => ['required', 'string', 'max:255'],
             'city' => ['required', 'string', 'max:100'],
@@ -77,11 +77,7 @@ class CafeController extends Controller
             'font_family' => ['required', 'string', 'max:100'],
             'logo' => ['nullable', 'image', 'max:2048'],
             'banner' => ['nullable', 'image', 'max:4096'],
-            'opening_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
-            'closing_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
         ]);
-
-        
 
         // Replace logo if a new image was uploaded
         if ($request->hasFile('logo')) {
