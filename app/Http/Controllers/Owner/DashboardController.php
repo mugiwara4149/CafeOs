@@ -8,11 +8,7 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        $user = auth()->user();
-
-        $cafes = $user->cafes()->latest()->get();
-
-        $cafes = $user->cafes()->with('rooms.elements')->latest()->get();
+        $cafes = auth()->user()->cafes()->with('rooms.elements')->latest()->get();
 
         return view('owner.dashboard', compact('cafes'));
     }

@@ -86,26 +86,10 @@ class TableOrderController extends Controller
                 ->whereNull('clock_out_at')
                 ->increment('orders_served');
         }
-        if ($validated['status'] === 'paid' && $order->floor_element_id) {
-            $remainingUnpaid = Order::where('cafe_id', $staff->cafe_id)
-                ->where('floor_element_id', $order->floor_element_id)
-                ->whereNotIn('status', ['paid', 'cancelled'])
-                ->exists();
-
-            if (! $remainingUnpaid) {
-                Booking::where('cafe_id', $staff->cafe_id)
-                    ->where('floor_element_id', $order->floor_element_id)
-                    ->whereDate('booking_date', now()->toDateString())
-                    ->where('status', 'seated')
-                    ->update(['status' => 'completed']);
-            }
-        }
-
         // Linked Checkout: if Paid and no unpaid orders remain on this table, free the table automatically
         if ($validated['status'] === 'paid' && $order->floor_element_id) {
             $remainingUnpaid = Order::where('cafe_id', $staff->cafe_id)
                 ->where('floor_element_id', $order->floor_element_id)
-                ->whereDate('created_at', now()->toDateString())
                 ->whereNotIn('status', ['paid', 'cancelled'])
                 ->exists();
 

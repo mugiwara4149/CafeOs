@@ -19,13 +19,12 @@ class BookingController extends Controller
 
         $validated = $request->validate([
             'floor_element_id' => ['required', 'integer'],
-            'booking_date' => ['required', 'date', 'after_or_equal:today'],
-            'time_slot' => ['required', 'string', 'in:' . implode(',', $allowedSlots)],
-            'guest_count' => ['required', 'integer', 'min:1', 'max:30'],
-            'customer_name' => ['required', 'string', 'max:255'],
-            'customer_phone' => ['required', 'string', 'max:20'],
-            'customer_email' => ['nullable', 'email', 'max:255'],
-            'time_slot' => ['required', 'string', \Illuminate\Validation\Rule::in($allowedSlots)],
+            'booking_date'     => ['required', 'date', 'after_or_equal:today'],
+            'time_slot'        => ['required', 'string', \Illuminate\Validation\Rule::in($allowedSlots)],
+            'guest_count'      => ['required', 'integer', 'min:1', 'max:30'],
+            'customer_name'    => ['required', 'string', 'max:255'],
+            'customer_phone'   => ['required', 'string', 'max:20'],
+            'customer_email'   => ['nullable', 'email', 'max:255'],
         ]);
 
         $table = FloorElement::where('id', $validated['floor_element_id'])
