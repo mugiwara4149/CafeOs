@@ -1,11 +1,8 @@
-<div>
-    <!-- Order your soul. Reduce your wants. - Augustine -->
-</div>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Receipt #{{ $order->id }} - {{ $order->cafe->name }}</title>
+    <title>Receipt #{{ $order->id }} - {{ $order->cafe?->name ?? 'CafeOS' }}</title>
     <style>
         body { font-family: 'Courier New', Courier, monospace; background: #f1f5f9; padding: 20px; color: #0f172a; }
         .ticket { max-width: 320px; margin: 0 auto; background: #fff; padding: 18px; border: 1px dashed #94a3b8; }
@@ -27,39 +24,48 @@
     </style>
 </head>
 <body>
+    @php
+        $cafe = $order->cafe;
+        $location = collect([$cafe?->address, $cafe?->city])->filter()->implode(', ');
+        $upiId = $cafe?->upi_id;
+        $amountFormatted = number_format((float) ($order->total_amount ?? 0), 2, '.', '');
+    @endphp
+
     <div class="actions">
-        <button onclick="window.print()" class="btn btn-print">🖨️ Print Receipt / KOT</button>
+        <button type="button" onclick="window.print()" class="btn btn-print">🖨️ Print Receipt / KOT</button>
         <a href="{{ route('staff.dashboard') }}" class="btn btn-back">← Back</a>
     </div>
 
     <div class="ticket">
         <div class="center">
-            <strong style="font-size: 17px;">{{ strtoupper($order->cafe->name) }}</strong><br>
-            <small>{{ $order->cafe->address }}, {{ $order->cafe->city }}</small><br>
-            @if ($order->cafe->contact_phone)
-                <small>Tel: {{ $order->cafe->contact_phone }}</small>
+            <strong style="font-size: 17px;">{{ strtoupper($cafe?->name ?? 'CAFEOS') }}</strong>
+            @if ($location !== '')
+                <br><small>{{ $location }}</small>
+            @endif
+            @if (!empty($cafe?->contact_phone))
+                <br><small>Tel: {{ $cafe->contact_phone }}</small>
             @endif
         </div>
 
         <div class="divider"></div>
 
         <div style="font-size: 12px;">
-            <strong>Order #:</strong> {{ $order->id }} ({{ strtoupper($order->status) }})<br>
+            <strong>Order #:</strong> {{ $order->id }} ({{ strtoupper($order->status ?? 'pending') }})<br>
             <strong>Table:</strong> {{ $order->table?->label ?? 'Counter / Parcel' }}<br>
-            <strong>Guest:</strong> {{ $order->customer_name }}<br>
-            <strong>Date:</strong> {{ $order->created_at->format('d M Y, h:i A') }}<br>
-            <strong>Staff:</strong> {{ $staff->name }}
+            <strong>Guest:</strong> {{ $order->customer_name ?? 'Guest' }}<br>
+            <strong>Date:</strong> {{ optional($order->created_at)->format('d M Y, h:i A') ?? now()->format('d M Y, h:i A') }}<br>
+            <strong>Staff:</strong> {{ $staff?->name ?? 'Staff' }}
         </div>
 
         <div class="divider"></div>
 
         <table>
-            @foreach ($order->items as $line)
+            @foreach ($order->items ?? [] as $line)
                 <tr>
-                    <td>{{ $line->quantity }}x {{ $line->menuItem?->name }}</td>
-                    <td class="right">₹{{ number_format($line->unit_price * $line->quantity, 2) }}</td>
+                    <td>{{ $line->quantity ?? 1 }}x {{ $line->menuItem?->name ?? 'Item' }}</td>
+                    <td class="right">₹{{ number_format((float) (($line->unit_price ?? 0) * ($line->quantity ?? 1)), 2) }}</td>
                 </tr>
-                @if ($line->notes)
+                @if (!empty($line->notes))
                     <tr>
                         <td colspan="2" class="note">* {{ $line->notes }}</td>
                     </tr>
@@ -72,11 +78,11 @@
         <table>
             <tr>
                 <td><strong>GRAND TOTAL</strong></td>
-                <td class="right"><strong>₹{{ number_format($order->total_amount, 2) }}</strong></td>
+                <td class="right"><strong>₹{{ number_format((float) ($order->total_amount ?? 0), 2) }}</strong></td>
             </tr>
         </table>
 
-        @if ($order->cafe->upi_id && $order->status !== 'paid')
+        @if (!empty($upiId) && ($order->status ?? '') !== 'paid')
             <div class="divider"></div>
             <div class="center">
                 <small><strong>Scan to Pay via UPI</strong></small>
@@ -85,16 +91,21 @@
         @endif
 
         <div class="divider"></div>
-        <div class="center"><small>Thank you for visiting {{ $order->cafe->name }}!</small></div>
+        <div class="center"><small>Thank you for visiting {{ $cafe?->name ?? 'us' }}!</small></div>
     </div>
 
-    @if ($order->cafe->upi_id && $order->status !== 'paid')
+    @if (!empty($upiId) && ($order->status ?? '') !== 'paid')
         <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
         <script>
-            new QRCode(document.getElementById('receiptUpiQr'), {
-                text: @json("upi://pay?pa={$order->cafe->upi_id}&pn=" . urlencode($order->cafe->name) . "&am=" . number_format((float) $order->total_amount, 2, '.', '') . "&cu=INR"),
-                width: 110,
-                height: 110
+            document.addEventListener('DOMContentLoaded', () => {
+                const el = document.getElementById('receiptUpiQr');
+                if (el && typeof QRCode !== 'undefined') {
+                    new QRCode(el, {
+                        text: @json("upi://pay?pa={$upiId}&pn=" . urlencode($cafe?->name ?? 'CafeOS') . "&am={$amountFormatted}&cu=INR"),
+                        width: 110,
+                        height: 110
+                    });
+                }
             });
         </script>
     @endif
