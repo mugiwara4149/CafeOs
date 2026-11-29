@@ -306,4 +306,23 @@ class DashboardController extends Controller
 
         return view('staff.receipt', compact('order', 'staff'));
     }
+
+    public function tableBill(FloorElement $table): View
+{
+    $staff = Auth::guard('staff')->user();
+    abort_unless($table->room?->cafe_id === $staff->cafe_id, 403);
+
+    $orders = Order::with(['cafe', 'table.room', 'items.menuItem'])
+        ->where('cafe_id', $staff->cafe_id)
+        ->where('floor_element_id', $table->id)
+        ->whereDate('created_at', now()->toDateString())
+        ->whereNotIn('status', ['paid', 'cancelled'])
+        ->orderBy('id')
+        ->get();
+
+    $cafe = $staff->cafe;
+    $billTotal = $orders->sum('total_amount');
+
+    return view('staff.table-bill', compact('cafe', 'table', 'orders', 'billTotal', 'staff'));
+}
 }

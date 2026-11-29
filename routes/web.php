@@ -153,6 +153,10 @@ Route::prefix('staff')->name('staff.')->group(function () {
             ->middleware('staff.can:prepare_orders|settle_bills')
             ->name('orders.receipt');
 
+        Route::get('/tables/{table}/bill', [StaffDashboardController::class, 'tableBill'])
+            ->middleware('staff.can:prepare_orders|settle_bills')
+            ->name('tables.bill');
+
         Route::post('/logout', [StaffAuthController::class, 'logout'])->name('logout');
     });
 });

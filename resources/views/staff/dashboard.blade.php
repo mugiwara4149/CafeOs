@@ -224,6 +224,12 @@
                                     </form>
 
                                     @if ($activeSeat)
+                                        <a href="{{ route('staff.tables.bill', $table) }}" target="_blank"
+                                            class="btn btn-sm fw-bold w-100 mt-2"
+                                            style="background: #c1a88b; color: #062240;">
+                                            🧾 Combined Table Bill
+                                        </a>
+
                                         <form method="POST" action="{{ route('staff.tables.free', $table) }}"
                                             class="mt-2">
                                             @csrf
@@ -378,14 +384,16 @@
                                                 @if ($staff->hasPermission('prepare_orders'))
                                                     @foreach (['pending', 'preparing', 'served'] as $st)
                                                         @if ($st !== $order->status)
-                                                            <option value="{{ $st }}">{{ ucfirst($st) }}</option>
+                                                            <option value="{{ $st }}">{{ ucfirst($st) }}
+                                                            </option>
                                                         @endif
                                                     @endforeach
                                                 @endif
                                                 @if ($staff->hasPermission('settle_bills'))
                                                     @foreach (['paid', 'cancelled'] as $st)
                                                         @if ($st !== $order->status)
-                                                            <option value="{{ $st }}">{{ ucfirst($st) }}</option>
+                                                            <option value="{{ $st }}">{{ ucfirst($st) }}
+                                                            </option>
                                                         @endif
                                                     @endforeach
                                                 @endif
@@ -568,7 +576,10 @@
 
     </section>
 
-    @if ($staff->hasPermission('resolve_calls') || $staff->hasPermission('prepare_orders') || $staff->hasPermission('settle_bills'))
+    @if (
+        $staff->hasPermission('resolve_calls') ||
+            $staff->hasPermission('prepare_orders') ||
+            $staff->hasPermission('settle_bills'))
         <script>
             let knownCallIds = new Set(@json($pendingCalls->pluck('id')));
             let knownOrderIds = new Set(@json($orders->pluck('id')));
@@ -658,11 +669,11 @@
                             ordersGrid.innerHTML = data.orders.map(o => {
                                 let opts =
                                     `<option value="${o.status}" selected disabled>${o.status[0].toUpperCase() + o.status.slice(1)}</option>`;
-                                if (canPrepare) ['pending', 'preparing', 'served'].forEach(st => {
+                                if (canPrepare)['pending', 'preparing', 'served'].forEach(st => {
                                     if (st !== o.status) opts +=
                                         `<option value="${st}">${st[0].toUpperCase() + st.slice(1)}</option>`;
                                 });
-                                if (canSettle) ['paid', 'cancelled'].forEach(st => {
+                                if (canSettle)['paid', 'cancelled'].forEach(st => {
                                     if (st !== o.status) opts +=
                                         `<option value="${st}">${st[0].toUpperCase() + st.slice(1)}</option>`;
                                 });
@@ -712,7 +723,8 @@
             function renderStaffCart() {
                 if (!staffCartList) return;
                 if (staffCart.size === 0) {
-                    staffCartList.innerHTML = '<small class="text-light opacity-75">Tap <strong>+ Add</strong> on menu items to build an order.</small>';
+                    staffCartList.innerHTML =
+                        '<small class="text-light opacity-75">Tap <strong>+ Add</strong> on menu items to build an order.</small>';
                     staffCartTotal.textContent = '₹0';
                     staffSubmitBtn.disabled = true;
                     return;
