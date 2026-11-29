@@ -79,6 +79,13 @@ Route::middleware('auth')
         Route::put('/cafes/{cafe}/staff/{staffMember}', [StaffController::class, 'update'])->name('staff.update');
         Route::patch('/cafes/{cafe}/staff/{staffMember}/toggle', [StaffController::class, 'toggleActive'])->name('staff.toggle');
         Route::delete('/cafes/{cafe}/staff/{staffMember}', [StaffController::class, 'destroy'])->name('staff.destroy');
+
+        Route::get('/cafes/{cafe}/qr-codes', function (\App\Models\Cafe $cafe) {
+            abort_unless($cafe->owner_id === auth()->id(), 403);
+            $cafe->load('rooms.tables');
+
+            return view('owner.qr-codes', compact('cafe'));
+        })->name('cafes.qr');
     });
 
 // Staff Portal Authentication & Operations

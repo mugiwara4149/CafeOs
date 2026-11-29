@@ -114,6 +114,11 @@
                                     Manage Staff Team
                                 </a>
                             </div>
+                            <div class="col-12">
+                                <a href="{{ route('owner.cafes.qr', $cafe) }}" class="hero-btn primary-btn w-100">
+                                    📱 Table QR Codes
+                                </a>
+                            </div>
                         </div>
 
                     </div>
