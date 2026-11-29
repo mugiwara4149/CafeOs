@@ -36,6 +36,6 @@ class TableCall extends Model
 
     public function resolvedBy(): BelongsTo
     {
-        return $this->belongsTo(Staff::class, 'resolved_by_staff_id');
+        return $this->belongsTo(StaffMember::class, 'resolved_by_staff_id');
     }
 }

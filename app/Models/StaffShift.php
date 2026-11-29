@@ -31,7 +31,7 @@ class StaffShift extends Model
 
     public function staff(): BelongsTo
     {
-        return $this->belongsTo(Staff::class);
+        return $this->belongsTo(StaffMember::class, 'staff_id');
     }
 
     public function getDurationFormattedAttribute(): string

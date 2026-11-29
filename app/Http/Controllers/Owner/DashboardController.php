@@ -12,8 +12,8 @@ class DashboardController extends Controller
 
         $cafes = $user->cafes()->latest()->get();
 
-        return view('owner.dashboard', compact('cafes'));
         $cafes = $user->cafes()->with('rooms.elements')->latest()->get();
-        
+
+        return view('owner.dashboard', compact('cafes'));
     }
 }

@@ -46,41 +46,46 @@
             </div>
 
             <nav class="menu">
-                <div class="d-flex align-items-center gap-3 ms-auto">
-                    @if (Auth::guard('staff')->check())
-                        <a href="{{ route('staff.dashboard') }}" class="nav-link text-light fw-semibold">
-                            Staff Portal
-                        </a>
-                        <form method="POST" action="{{ route('staff.logout') }}" class="m-0">
-                            @csrf
-                            <button type="submit" class="btn btn-sm btn-outline-light">
-                                Staff Logout
-                            </button>
-                        </form>
-                    @elseif (Auth::check())
-                        <a href="{{ route('owner.dashboard') }}" class="nav-link text-light fw-semibold">
-                            Owner Dashboard
-                        </a>
-                        <a href="{{ route('owner.staff-records') }}" class="nav-link text-light">
-                            Staff Records
-                        </a>
-                        <form method="POST" action="{{ route('logout') }}" class="m-0">
-                            @csrf
-                            <button type="submit" class="btn btn-sm btn-outline-light">
-                                Logout
-                            </button>
-                        </form>
-                    @else
-                        <a href="{{ route('staff.login') }}" class="nav-link text-light">
-                            Staff Login
-                        </a>
-                        <a href="{{ route('login') }}" class="hero-btn primary-btn py-1 px-3">
-                            Owner Login
-                        </a>
-                    @endif
-                </div>
-            </nav>
+                <a href="{{ route('about') }}" class="nav-link-custom">
+                    About
+                </a>
 
+                @if (Auth::guard('staff')->check())
+                    <a href="{{ route('staff.dashboard') }}" class="nav-link-custom">
+                        Staff Portal
+                    </a>
+                    <form method="POST" action="{{ route('staff.logout') }}" class="m-0">
+                        @csrf
+                        <button type="submit" class="animated-text">
+                            Staff Logout
+                        </button>
+                    </form>
+                @elseif (Auth::check())
+                    <a href="{{ route('owner.dashboard') }}" class="nav-link-custom">
+                        Owner Dashboard
+                    </a>
+                    <a href="{{ route('owner.staff-records') }}" class="nav-link-custom">
+                        Staff Records
+                    </a>
+                    <form method="POST" action="{{ route('logout') }}" class="m-0">
+                        @csrf
+                        <button type="submit" class="animated-text">
+                            Logout
+                        </button>
+                    </form>
+                @else
+                    <a href="{{ route('staff.login') }}" class="nav-link-custom">
+                        Staff Login
+                    </a>
+                    <button type="button" class="animated-text" data-bs-toggle="modal" data-bs-target="#loginModal">
+                        Owner Login
+                    </button>
+                    <button type="button" class="hero-btn primary-btn py-2 px-3" data-bs-toggle="modal"
+                        data-bs-target="#registerModal">
+                        Register
+                    </button>
+                @endif
+            </nav>
 
         </header>
 

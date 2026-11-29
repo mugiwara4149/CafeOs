@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cafe;
-use App\Models\Staff;
+use App\Models\StaffMember;
 use App\Models\StaffShift;
 use App\Models\TableCall;
 use Illuminate\Support\Facades\Auth;
@@ -15,7 +15,7 @@ class OwnerStaffRecordController extends Controller
     {
         $cafe = Cafe::where('owner_id', Auth::id())->firstOrFail();
 
-        $staffMembers = Staff::where('cafe_id', $cafe->id)->get();
+        $staffMembers = StaffMember::where('cafe_id', $cafe->id)->get();
 
         $shifts = StaffShift::with('staff')
             ->where('cafe_id', $cafe->id)
