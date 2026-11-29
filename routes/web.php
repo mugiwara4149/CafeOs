@@ -18,7 +18,7 @@ use App\Http\Controllers\StaffShiftController;
 use App\Http\Controllers\TableCallController;
 use App\Http\Controllers\TableOrderController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controller\Owner\AnalyticsController;
+use App\Http\Controllers\Owner\AnalyticsController;
 
 // Public Homepage & Cafe Directory
 Route::get('/', [PublicCafeController::class, 'index'])->name('welcome');
