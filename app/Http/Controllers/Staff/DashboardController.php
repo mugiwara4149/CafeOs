@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\FloorElement;
 use App\Models\MenuItem;
 use App\Models\Order;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -16,7 +18,7 @@ class DashboardController extends Controller
     public function index(): View
     {
         $staff = Auth::guard('staff')->user();
-        $cafe = $staff->cafe;
+        $cafe = $staff->cafe->load('rooms.tables');
 
         $bookings = $cafe->bookings()
             ->with('table.room')
@@ -24,6 +26,14 @@ class DashboardController extends Controller
             ->orderBy('booking_date')
             ->orderBy('time_slot')
             ->get();
+
+        // Active seated bookings mapped by floor_element_id for live table status
+        $occupiedByTable = Booking::where('cafe_id', $cafe->id)
+            ->whereDate('booking_date', now()->toDateString())
+            ->where('status', 'seated')
+            ->latest()
+            ->get()
+            ->keyBy('floor_element_id');
 
         $menuItems = $cafe->menuItems()->get();
 
@@ -33,7 +43,151 @@ class DashboardController extends Controller
             ->latest()
             ->get();
 
-        return view('staff.dashboard', compact('staff', 'cafe', 'bookings', 'menuItems', 'orders'));
+        return view('staff.dashboard', compact(
+            'staff',
+            'cafe',
+            'bookings',
+            'occupiedByTable',
+            'menuItems',
+            'orders'
+        ));
+    }
+
+    public function occupyTable(Request $request, FloorElement $table): RedirectResponse
+    {
+        $staff = Auth::guard('staff')->user();
+        abort_unless($table->element_type === 'table' && $table->room?->cafe_id === $staff->cafe_id, 403);
+
+        $validated = $request->validate([
+            'guest_label' => ['nullable', 'string', 'max:80'],
+            'guest_count' => ['nullable', 'integer', 'min:1', 'max:30'],
+        ]);
+
+        $label = trim($validated['guest_label'] ?? '') ?: "Walk-in ({$table->label})";
+
+        $existing = Booking::where('cafe_id', $staff->cafe_id)
+            ->where('floor_element_id', $table->id)
+            ->whereDate('booking_date', now()->toDateString())
+            ->where('status', 'seated')
+            ->latest()
+            ->first();
+
+        if ($existing) {
+            $existing->update([
+                'customer_name' => $label,
+                'guest_count'   => $validated['guest_count'] ?? $existing->guest_count,
+            ]);
+        } else {
+            Booking::create([
+                'cafe_id'          => $staff->cafe_id,
+                'floor_element_id' => $table->id,
+                'customer_name'    => $label,
+                'customer_phone'   => 'Staff Assigned',
+                'booking_date'     => now()->toDateString(),
+                'time_slot'        => now()->format('H:i'),
+                'guest_count'      => $validated['guest_count'] ?? ($table->seats ?: 2),
+                'status'           => 'seated',
+            ]);
+        }
+
+        return redirect()
+            ->route('staff.dashboard')
+            ->with('success', "{$table->label} marked Occupied ({$label}).");
+    }
+
+    public function freeTable(FloorElement $table): RedirectResponse
+    {
+        $staff = Auth::guard('staff')->user();
+        abort_unless($table->element_type === 'table' && $table->room?->cafe_id === $staff->cafe_id, 403);
+
+        Booking::where('cafe_id', $staff->cafe_id)
+            ->where('floor_element_id', $table->id)
+            ->whereDate('booking_date', now()->toDateString())
+            ->where('status', 'seated')
+            ->update(['status' => 'completed']);
+
+        return redirect()
+            ->route('staff.dashboard')
+            ->with('success', "{$table->label} is now Available.");
+    }
+
+    public function storeOrder(Request $request): RedirectResponse
+    {
+        $staff = Auth::guard('staff')->user();
+
+        $validated = $request->validate([
+            'floor_element_id' => ['nullable', 'integer'],
+            'customer_label'   => ['nullable', 'string', 'max:120'],
+            'items'            => ['required', 'array', 'min:1'],
+            'items.*.id'       => ['required', 'exists:menu_items,id'],
+            'items.*.qty'      => ['required', 'integer', 'min:1', 'max:20'],
+        ]);
+
+        $table = null;
+        if (! empty($validated['floor_element_id'])) {
+            $table = FloorElement::where('id', $validated['floor_element_id'])
+                ->where('element_type', 'table')
+                ->whereHas('room', fn ($q) => $q->where('cafe_id', $staff->cafe_id))
+                ->firstOrFail();
+        }
+
+        $label = trim($validated['customer_label'] ?? '')
+            ?: ($table ? "{$table->label} Guest" : 'Counter / Takeaway');
+
+        DB::transaction(function () use ($staff, $table, $label, $validated) {
+            $order = Order::create([
+                'cafe_id'             => $staff->cafe_id,
+                'floor_element_id'    => $table?->id,
+                'customer_name'       => $label,
+                'status'              => 'preparing',
+                'total_amount'        => 0,
+                'handled_by_staff_id' => $staff->id,
+            ]);
+
+            $total = 0;
+
+            foreach ($validated['items'] as $entry) {
+                $menuItem = MenuItem::where('cafe_id', $staff->cafe_id)
+                    ->where('is_available', true)
+                    ->findOrFail($entry['id']);
+
+                $total += $menuItem->price * $entry['qty'];
+
+                $order->items()->create([
+                    'menu_item_id' => $menuItem->id,
+                    'quantity'     => $entry['qty'],
+                    'unit_price'   => $menuItem->price,
+                ]);
+            }
+
+            $order->update(['total_amount' => $total]);
+
+            // Automatically mark the table Occupied if it isn't already seated today
+            if ($table) {
+                $alreadySeated = Booking::where('cafe_id', $staff->cafe_id)
+                    ->where('floor_element_id', $table->id)
+                    ->whereDate('booking_date', now()->toDateString())
+                    ->where('status', 'seated')
+                    ->exists();
+
+                if (! $alreadySeated) {
+                    Booking::create([
+                        'cafe_id'          => $staff->cafe_id,
+                        'floor_element_id' => $table->id,
+                        'customer_name'    => $label,
+                        'customer_phone'   => 'Staff Order',
+                        'booking_date'     => now()->toDateString(),
+                        'time_slot'        => now()->format('H:i'),
+                        'guest_count'      => $table->seats ?: 2,
+                        'status'           => 'seated',
+                    ]);
+                }
+            }
+        });
+
+        return redirect()
+            ->route('staff.dashboard')
+            ->with('success', "Order placed for {$label}!");
     }
 
     public function updateBookingStatus(Request $request, Booking $booking): RedirectResponse

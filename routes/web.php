@@ -109,6 +109,11 @@ Route::prefix('staff')->name('staff.')->group(function () {
         Route::patch('/calls/{tableCall}/resolve', [TableCallController::class, 'resolve'])->name('calls.resolve');
         Route::patch('/orders/{order}/status', [TableOrderController::class, 'updateStatus'])->name('orders.status');
 
+        // Staff Table Occupancy & Walk-In Order Entry
+        Route::post('/tables/{table}/occupy', [StaffDashboardController::class, 'occupyTable'])->name('tables.occupy');
+        Route::post('/tables/{table}/free', [StaffDashboardController::class, 'freeTable'])->name('tables.free');
+        Route::post('/orders', [StaffDashboardController::class, 'storeOrder'])->name('orders.store');
+
         Route::post('/logout', [StaffAuthController::class, 'logout'])->name('logout');
     });
 });

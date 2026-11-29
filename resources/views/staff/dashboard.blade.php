@@ -238,6 +238,164 @@
             </div>
         </div>
 
+        <!-- FLOOR TABLES: ASSIGN OCCUPIED / CUSTOM LABEL & FREE TABLES -->
+        <div class="cafe-card mb-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                    <span class="hero-label d-block">LIVE FLOOR STATUS</span>
+                    <h4 class="mb-0" style="color: #e6cda9;">Tables &amp; Guest Labels</h4>
+                </div>
+                <small style="color: #94a3b8;">Seat walk-ins with a custom label or free a table when guests leave</small>
+            </div>
+
+            <div class="row g-3">
+                @forelse ($cafe->rooms as $room)
+                    @foreach ($room->tables as $table)
+                        @php
+                            $activeSeat = $occupiedByTable->get($table->id);
+                        @endphp
+                        <div class="col-md-4 col-sm-6">
+                            <div class="p-3 rounded-3 h-100 d-flex flex-column justify-content-between"
+                                style="background: rgba(6, 34, 64, 0.72); border: 1px solid {{ $activeSeat ? '#fbbf24' : 'rgba(193, 168, 139, 0.3)' }};">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <div>
+                                        <strong class="text-white fs-6">{{ $table->label }}</strong>
+                                        <small class="d-block" style="color: #94a3b8;">
+                                            {{ $room->name }} • {{ $table->seats ?? 2 }} Seats
+                                        </small>
+                                    </div>
+
+                                    @if ($activeSeat)
+                                        <span class="badge bg-warning text-dark">OCCUPIED</span>
+                                    @else
+                                        <span class="badge"
+                                            style="background: rgba(74,222,128,0.18); color: #86efac;">AVAILABLE</span>
+                                    @endif
+                                </div>
+
+                                @if ($activeSeat)
+                                    <div class="mb-2 px-2 py-1 rounded"
+                                        style="background: rgba(251, 191, 36, 0.12); color: #fde68a; font-size: 0.82rem;">
+                                        Label: <strong>{{ $activeSeat->customer_name }}</strong>
+                                    </div>
+                                @endif
+
+                                <!-- Update Label or Mark Occupied -->
+                                <form method="POST" action="{{ route('staff.tables.occupy', $table) }}"
+                                    class="d-flex gap-1 mt-auto">
+                                    @csrf
+                                    <input type="text" name="guest_label" value="{{ $activeSeat?->customer_name }}"
+                                        class="form-control form-control-sm" placeholder="Guest / table label...">
+                                    <button type="submit" class="btn btn-sm fw-bold"
+                                        style="background: #c1a88b; color: #062240; white-space: nowrap;">
+                                        {{ $activeSeat ? 'Save' : 'Occupy' }}
+                                    </button>
+                                </form>
+
+                                @if ($activeSeat)
+                                    <form method="POST" action="{{ route('staff.tables.free', $table) }}"
+                                        class="mt-2">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-light w-100">
+                                            ✓ Free Table
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                @empty
+                    <div class="col-12">
+                        <p class="small text-light opacity-75 mb-0">No tables configured yet. Add rooms and tables in the
+                            Owner Dashboard.</p>
+                    </div>
+                @endforelse
+            </div>
+        </div>
+
+        <!-- STAFF ORDER ENTRY (TAKE ORDER FOR CUSTOMER) -->
+        <div class="cafe-card mb-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                    <span class="hero-label d-block">COUNTER &amp; TABLE POS</span>
+                    <h4 class="mb-0" style="color: #e6cda9;">Take Customer Order</h4>
+                </div>
+                <small style="color: #94a3b8;">Selecting an available table automatically marks it Occupied</small>
+            </div>
+
+            <div class="row g-3">
+                <!-- Menu Picker -->
+                <div class="col-lg-7">
+                    <div class="row g-2" style="max-height: 290px; overflow-y: auto;">
+                        @forelse ($menuItems->where('is_available', true) as $item)
+                            <div class="col-sm-6">
+                                <div class="p-2 rounded-3 d-flex justify-content-between align-items-center gap-2"
+                                    style="background: rgba(6, 34, 64, 0.65); border: 1px solid rgba(193, 168, 139, 0.25);">
+                                    <div>
+                                        <strong class="text-white small d-block">{{ $item->name }}</strong>
+                                        <small style="color: #c1a88b;">₹{{ number_format($item->price, 0) }}</small>
+                                    </div>
+                                    <button type="button" class="btn btn-sm fw-bold staff-add-item-btn"
+                                        style="background: #c1a88b; color: #062240;" data-id="{{ $item->id }}"
+                                        data-name="{{ $item->name }}" data-price="{{ $item->price }}">
+                                        + Add
+                                    </button>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="col-12">
+                                <p class="small text-light opacity-75 mb-0">No in-stock menu items available.</p>
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+
+                <!-- Order Ticket Form -->
+                <div class="col-lg-5">
+                    <form method="POST" action="{{ route('staff.orders.store') }}" class="p-3 rounded-3"
+                        style="background: rgba(6, 34, 64, 0.72); border: 1px solid rgba(193, 168, 139, 0.35);">
+                        @csrf
+
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label text-light small mb-1">Table (Optional)</label>
+                                <select name="floor_element_id" class="form-select form-select-sm status-select">
+                                    <option value="">Counter / Parcel</option>
+                                    @foreach ($cafe->rooms as $room)
+                                        @foreach ($room->tables as $table)
+                                            <option value="{{ $table->id }}">
+                                                {{ $table->label }} ({{ $room->name }})
+                                            </option>
+                                        @endforeach
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-light small mb-1">Customer / Label</label>
+                                <input type="text" name="customer_label" class="form-control form-control-sm"
+                                    placeholder="e.g. Rohan / VIP">
+                            </div>
+                        </div>
+
+                        <div id="staffCartList" class="d-flex flex-column gap-1 my-2" style="min-height: 70px;">
+                            <small class="text-light opacity-75">Tap <strong>+ Add</strong> on menu items to build an
+                                order.</small>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center pt-2 mb-2"
+                            style="border-top: 1px solid rgba(193,168,139,0.28);">
+                            <span class="small text-light fw-semibold">Order Total</span>
+                            <strong style="color: #c1a88b;" id="staffCartTotal">₹0</strong>
+                        </div>
+
+                        <button type="submit" id="staffSubmitOrderBtn" class="hero-btn primary-btn w-100 py-2" disabled>
+                            Send Order to Kitchen
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
         <!-- LIVE CUSTOMER TABLE ORDERS -->
         <div class="cafe-card mb-4">
             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -278,7 +436,8 @@
                             <ul class="small mb-0 ps-3" style="color: #e2e8f0;">
                                 @foreach ($order->items as $line)
                                     <li>{{ $line->quantity }}× {{ $line->menuItem?->name }}
-                                        (₹{{ number_format($line->unit_price * $line->quantity, 0) }})</li>
+                                        (₹{{ number_format($line->unit_price * $line->quantity, 0) }})
+                                    </li>
                                 @endforeach
                             </ul>
                         </div>
