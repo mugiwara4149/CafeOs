@@ -106,4 +106,38 @@ class TableOrderController extends Controller
 
         return back()->with('success', "Order #{$order->id} marked as {$validated['status']}.");
     }
+
+    // In app/Http/Controllers/TableOrderController.php
+    public function payTableBill(\App\Models\FloorElement $table): RedirectResponse
+    {
+        $staff = Auth::guard('staff')->user();
+        abort_unless($table->element_type === 'table' && $table->room?->cafe_id === $staff->cafe_id, 403);
+        abort_unless($staff->hasPermission('settle_bills'), 403);
+
+        $updatedCount = 0;
+
+        DB::transaction(function () use ($staff, $table, &$updatedCount) {
+            $unpaidOrders = Order::where('cafe_id', $staff->cafe_id)
+                ->where('floor_element_id', $table->id)
+                ->whereNotIn('status', ['paid', 'cancelled'])
+                ->get();
+
+            $updatedCount = $unpaidOrders->count();
+
+            foreach ($unpaidOrders as $order) {
+                $order->update([
+                    'status'              => 'paid',
+                    'handled_by_staff_id' => $staff->id,
+                ]);
+            }
+
+            Booking::where('cafe_id', $staff->cafe_id)
+                ->where('floor_element_id', $table->id)
+                ->whereDate('booking_date', now()->toDateString())
+                ->where('status', 'seated')
+                ->update(['status' => 'completed']);
+        });
+
+        return back()->with('success', "Settled {$updatedCount} order(s) for {$table->label} and freed the table.");
+    }
 }

@@ -146,7 +146,8 @@
         <div class="row g-3 mb-4">
             <div class="col-4">
                 <div class="stat-pill">
-                    <div class="stat-pill-value" id="kpiUpcoming">{{ $bookings->where('status', 'confirmed')->count() }}</div>
+                    <div class="stat-pill-value" id="kpiUpcoming">{{ $bookings->where('status', 'confirmed')->count() }}
+                    </div>
                     <div class="stat-pill-label">Upcoming</div>
                 </div>
             </div>
@@ -176,7 +177,8 @@
                         <span class="hero-label d-block">LIVE FLOOR STATUS</span>
                         <h4 class="mb-0" style="color: #e6cda9;">Tables &amp; Guest Labels</h4>
                     </div>
-                    <small style="color: #94a3b8;">Seat walk-ins with a custom label or free a table when guests leave</small>
+                    <small style="color: #94a3b8;">Seat walk-ins with a custom label or free a table when guests
+                        leave</small>
                 </div>
 
                 <div class="row g-3">
@@ -207,27 +209,40 @@
                                     <div id="tableGuestBox-{{ $table->id }}"
                                         class="mb-2 px-2 py-1 rounded {{ $activeSeat ? '' : 'd-none' }}"
                                         style="background: rgba(251, 191, 36, 0.12); color: #fde68a; font-size: 0.82rem;">
-                                        Label: <strong id="tableGuestName-{{ $table->id }}">{{ $activeSeat?->customer_name ?? '' }}</strong>
+                                        Label: <strong
+                                            id="tableGuestName-{{ $table->id }}">{{ $activeSeat?->customer_name ?? '' }}</strong>
                                     </div>
 
                                     <form method="POST" action="{{ route('staff.tables.occupy', $table) }}"
                                         class="d-flex gap-1 mt-auto">
                                         @csrf
-                                        <input type="text" id="tableGuestInput-{{ $table->id }}" name="guest_label"
-                                            value="{{ $activeSeat?->customer_name }}"
+                                        <input type="text" id="tableGuestInput-{{ $table->id }}"
+                                            name="guest_label" value="{{ $activeSeat?->customer_name }}"
                                             class="form-control form-control-sm" placeholder="Guest / table label...">
-                                        <button type="submit" id="tableOccupyBtn-{{ $table->id }}" class="btn btn-sm fw-bold"
+                                        <button type="submit" id="tableOccupyBtn-{{ $table->id }}"
+                                            class="btn btn-sm fw-bold"
                                             style="background: #c1a88b; color: #062240; white-space: nowrap;">
                                             {{ $activeSeat ? 'Save' : 'Occupy' }}
                                         </button>
                                     </form>
 
-                                    <div id="tableActions-{{ $table->id }}" class="{{ $activeSeat ? '' : 'd-none' }}">
+                                    <div id="tableActions-{{ $table->id }}"
+                                        class="{{ $activeSeat ? '' : 'd-none' }}">
                                         <a href="{{ route('staff.tables.bill', $table) }}" target="_blank"
                                             class="btn btn-sm fw-bold w-100 mt-2"
                                             style="background: #c1a88b; color: #062240;">
                                             🧾 Combined Table Bill
                                         </a>
+                                        @if ($staff->hasPermission('settle_bills'))
+                                            <form method="POST" action="{{ route('staff.tables.pay-bill', $table) }}"
+                                                class="mt-2"
+                                                onsubmit="return confirm('Mark all open orders on {{ $table->label }} as Paid and free the table?');">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-success w-100 fw-bold">
+                                                    ✓ Mark Table Bill Paid
+                                                </button>
+                                            </form>
+                                        @endif
 
                                         <form method="POST" action="{{ route('staff.tables.free', $table) }}"
                                             class="mt-2">
@@ -382,14 +397,16 @@
                                                 @if ($staff->hasPermission('prepare_orders'))
                                                     @foreach (['pending', 'preparing', 'served'] as $st)
                                                         @if ($st !== $order->status)
-                                                            <option value="{{ $st }}">{{ ucfirst($st) }}</option>
+                                                            <option value="{{ $st }}">{{ ucfirst($st) }}
+                                                            </option>
                                                         @endif
                                                     @endforeach
                                                 @endif
                                                 @if ($staff->hasPermission('settle_bills'))
                                                     @foreach (['paid', 'cancelled'] as $st)
                                                         @if ($st !== $order->status)
-                                                            <option value="{{ $st }}">{{ ucfirst($st) }}</option>
+                                                            <option value="{{ $st }}">{{ ucfirst($st) }}
+                                                            </option>
                                                         @endif
                                                     @endforeach
                                                 @endif
@@ -504,7 +521,8 @@
                                             <button type="submit" id="stockBtn-{{ $item->id }}"
                                                 class="stock-toggle-btn {{ $item->is_available ? 'in-stock' : 'sold-out' }}">
                                                 <span class="toggle-dot"></span>
-                                                <span class="stock-label">{{ $item->is_available ? 'In Stock' : 'Sold Out' }}</span>
+                                                <span
+                                                    class="stock-label">{{ $item->is_available ? 'In Stock' : 'Sold Out' }}</span>
                                             </button>
                                         </form>
                                     </div>
@@ -572,15 +590,15 @@
     </section>
 
     <script>
-        (function () {
+        (function() {
             let knownCallIds = new Set(@json($pendingCalls->pluck('id')));
             let knownOrderIds = new Set(@json($orders->pluck('id')));
             let audioCtx = null;
             const canPrepare = @json($staff->hasPermission('prepare_orders'));
             const canSettle = @json($staff->hasPermission('settle_bills'));
 
-            document.getElementById('enableSoundBtn')?.addEventListener('click', function () {
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            document.getElementById('enableSoundBtn')?.addEventListener('click', function() {
+                audioCtx = new(window.AudioContext || window.webkitAudioContext)();
                 playServiceBell();
                 this.textContent = '🔔 Bell Active';
             });
@@ -654,15 +672,22 @@
             setInterval(async () => {
                 try {
                     const res = await fetch('{{ route('staff.live-feed') }}', {
-                        headers: { 'Accept': 'application/json' }
+                        headers: {
+                            'Accept': 'application/json'
+                        }
                     });
                     if (!res.ok) return;
                     const data = await res.json();
-                    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
+                    const csrf = document.querySelector('meta[name="csrf-token"]')?.content ||
+                        '{{ csrf_token() }}';
 
                     let hasNew = false;
-                    (data.calls || []).forEach(c => { if (!knownCallIds.has(c.id)) hasNew = true; });
-                    (data.orders || []).forEach(o => { if (!knownOrderIds.has(o.id)) hasNew = true; });
+                    (data.calls || []).forEach(c => {
+                        if (!knownCallIds.has(c.id)) hasNew = true;
+                    });
+                    (data.orders || []).forEach(o => {
+                        if (!knownOrderIds.has(o.id)) hasNew = true;
+                    });
                     knownCallIds = new Set((data.calls || []).map(c => c.id));
                     knownOrderIds = new Set((data.orders || []).map(o => o.id));
                     if (hasNew) playServiceBell();
@@ -687,7 +712,8 @@
                         callsCard.style.display = data.calls.length > 0 ? '' : 'none';
                         callsList.innerHTML = data.calls.map(c => {
                             const badge = c.request_type === 'bill' ? '🧾 Request Bill' :
-                                (c.request_type === 'water' ? '💧 Water / Cutlery' : '🔔 Call Waiter');
+                                (c.request_type === 'water' ? '💧 Water / Cutlery' :
+                                    '🔔 Call Waiter');
                             return `
                                 <div class="col-md-6">
                                     <div class="p-3 rounded-3 d-flex justify-content-between align-items-center gap-2"
@@ -716,12 +742,15 @@
                                 '<div class="col-12"><p class="small text-light opacity-75 mb-0">No active table orders right now.</p></div>';
                         } else {
                             ordersGrid.innerHTML = data.orders.map(o => {
-                                let opts = `<option value="${o.status}" selected disabled>${o.status[0].toUpperCase() + o.status.slice(1)}</option>`;
-                                if (canPrepare) ['pending', 'preparing', 'served'].forEach(st => {
-                                    if (st !== o.status) opts += `<option value="${st}">${st[0].toUpperCase() + st.slice(1)}</option>`;
+                                let opts =
+                                    `<option value="${o.status}" selected disabled>${o.status[0].toUpperCase() + o.status.slice(1)}</option>`;
+                                if (canPrepare)['pending', 'preparing', 'served'].forEach(st => {
+                                    if (st !== o.status) opts +=
+                                        `<option value="${st}">${st[0].toUpperCase() + st.slice(1)}</option>`;
                                 });
-                                if (canSettle) ['paid', 'cancelled'].forEach(st => {
-                                    if (st !== o.status) opts += `<option value="${st}">${st[0].toUpperCase() + st.slice(1)}</option>`;
+                                if (canSettle)['paid', 'cancelled'].forEach(st => {
+                                    if (st !== o.status) opts +=
+                                        `<option value="${st}">${st[0].toUpperCase() + st.slice(1)}</option>`;
                                 });
 
                                 const lines = (o.items || []).map(i =>
@@ -761,7 +790,7 @@
 
     @if ($staff->hasPermission('take_orders'))
         <script>
-            (function () {
+            (function() {
                 const staffCart = new Map();
                 const staffCartList = document.getElementById('staffCartList');
                 const staffCartTotal = document.getElementById('staffCartTotal');
@@ -806,7 +835,7 @@
                     staffSubmitBtn.disabled = false;
                 }
 
-                window.staffUpdateQty = function (id, delta) {
+                window.staffUpdateQty = function(id, delta) {
                     const current = staffCart.get(id);
                     if (!current) return;
                     current.qty += delta;

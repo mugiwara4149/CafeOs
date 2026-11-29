@@ -44,29 +44,31 @@ class Cafe extends Model
             'slot_duration' => 'integer',
         ];
     }
+        public function generateTimeSlots(): array
+        {
+            try {
+                $openStr = substr((string) ($this->opening_time ?: '09:00'), 0, 5);
+                $closeStr = substr((string) ($this->closing_time ?: '22:00'), 0, 5);
 
-    public function generateTimeSlots(): array
-    {
-        try {
-            $start = Carbon::createFromFormat('H:i',$this->opening_time ?: '09:00');
-            $end = Carbon::createFromFormat('H:i',$this->closing_time ?: '22:00');
-            $step = max(30, min(240, (int) ($this->slot_duration ?: 120)));
+                $start = Carbon::createFromFormat('H:i',$openStr);
+                $end = Carbon::createFromFormat('H:i',$closeStr);
+                $step = max(30, min(240, (int) ($this->slot_duration ?: 120)));
 
-            if ($end->lte($start)) {
-                $end =$start->copy()->addHours(12);
+                if ($end->lte($start)) {
+                    $end =$start->copy()->addHours(12);
+                }
+
+                $slots = [];
+                while ($start->lt($end)) {
+                    $slots[] =$start->format('H:i');
+                    $start->addMinutes($step);
+                }
+
+                return $slots ?: ['09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00'];
+            } catch (\Throwable) {
+                return ['09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00'];
             }
-
-            $slots = [];
-            while ($start->lt($end)) {
-                $slots[] =$start->format('H:i');
-                $start->addMinutes($step);
-            }
-
-            return $slots ?: ['09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00'];
-        } catch (\Throwable) {
-            return ['09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00'];
         }
-    }
 
     public function owner(): BelongsTo
     {

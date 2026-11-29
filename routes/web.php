@@ -157,6 +157,11 @@ Route::prefix('staff')->name('staff.')->group(function () {
             ->middleware('staff.can:prepare_orders|settle_bills')
             ->name('tables.bill');
 
+        // In routes/web.php inside Route::prefix('staff')->name('staff.')->middleware('auth:staff')
+        Route::post('/tables/{table}/pay-bill', [TableOrderController::class, 'payTableBill'])
+            ->middleware('staff.can:settle_bills')
+            ->name('tables.pay-bill');
+
         Route::post('/logout', [StaffAuthController::class, 'logout'])->name('logout');
     });
 });

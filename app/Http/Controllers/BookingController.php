@@ -10,14 +10,17 @@ use Illuminate\Http\Request;
 
 class BookingController extends Controller
 {
+    // In app/Http/Controllers/BookingController.php
     public function store(Request $request, Cafe $cafe): RedirectResponse
     {
         abort_unless($cafe->is_active, 404);
 
+        $allowedSlots = $cafe->generateTimeSlots();
+
         $validated = $request->validate([
-            'floor_element_id' => ['required', 'exists:floor_elements,id'],
+            'floor_element_id' => ['required', 'integer'],
             'booking_date' => ['required', 'date', 'after_or_equal:today'],
-            'time_slot' => ['required', 'string', 'max:20'],
+            'time_slot' => ['required', 'string', 'in:' . implode(',', $allowedSlots)],
             'guest_count' => ['required', 'integer', 'min:1', 'max:30'],
             'customer_name' => ['required', 'string', 'max:255'],
             'customer_phone' => ['required', 'string', 'max:20'],
@@ -27,7 +30,13 @@ class BookingController extends Controller
         $table = FloorElement::where('id', $validated['floor_element_id'])
             ->where('element_type', 'table')
             ->whereHas('room', fn ($q) => $q->where('cafe_id', $cafe->id))
-            ->firstOrFail();
+            ->first();
+
+        if (! $table) {
+            return back()
+                ->withInput()
+                ->withErrors(['floor_element_id' => 'Please select a valid table for this cafe.']);
+        }
 
         if ($validated['guest_count'] > $table->seats) {
             return back()
@@ -49,6 +58,7 @@ class BookingController extends Controller
 
         $cafe->bookings()->create([
             ...$validated,
+            'floor_element_id' => $table->id,
             'status' => 'confirmed',
         ]);
 

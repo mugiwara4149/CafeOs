@@ -122,9 +122,22 @@ class PublicCafeController extends Controller
         ));
     }
 
+    // In app/Http/Controllers/PublicCafeController.php -> tableStatus()
     public function tableStatus(Request $request, Cafe $cafe): JsonResponse
     {
         $tableId = (int) $request->query('table');
+
+        $validTable = FloorElement::where('id', $tableId)
+            ->where('element_type', 'table')
+            ->whereHas('room', fn ($q) => $q->where('cafe_id', $cafe->id))
+            ->exists();
+
+        if (! $validTable) {
+            return response()->json([
+                'orders'    => [],
+                'tab_total' => 0,
+            ]);
+        }
 
         $orders = Order::with('items.menuItem')
             ->where('cafe_id', $cafe->id)
