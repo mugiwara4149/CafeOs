@@ -238,8 +238,7 @@
                     @empty
                         <div class="col-12">
                             <p class="small text-light opacity-75 mb-0">No tables configured yet. Add rooms and tables in
-                                the
-                                Owner Dashboard.</p>
+                                the Owner Dashboard.</p>
                         </div>
                     @endforelse
                 </div>
@@ -347,7 +346,7 @@
                     </span>
                 </div>
 
-                <div class="row g-3">
+                <div class="row g-3" id="liveOrdersGrid">
                     @forelse ($orders as $order)
                         <div class="col-md-6">
                             <div class="booking-row status-seated">
@@ -363,36 +362,46 @@
                                         </small>
                                     </div>
 
-                                    <form method="POST" action="{{ route('staff.orders.status', $order) }}">
-                                        @csrf
-                                        @method('PATCH')
-                                        <select name="status" class="form-select form-select-sm status-select"
-                                            onchange="this.form.submit()">
-                                            <option value="{{ $order->status }}" selected disabled>
-                                                {{ ucfirst($order->status) }}
-                                            </option>
-                                            @if ($staff->hasPermission('prepare_orders'))
-                                                @foreach (['pending', 'preparing', 'served'] as $st)
-                                                    @if ($st !== $order->status)
-                                                        <option value="{{ $st }}">{{ ucfirst($st) }}</option>
-                                                    @endif
-                                                @endforeach
-                                            @endif
-                                            @if ($staff->hasPermission('settle_bills'))
-                                                @foreach (['paid', 'cancelled'] as $st)
-                                                    @if ($st !== $order->status)
-                                                        <option value="{{ $st }}">{{ ucfirst($st) }}</option>
-                                                    @endif
-                                                @endforeach
-                                            @endif
-                                        </select>
-                                    </form>
+                                    <div class="d-flex gap-1 align-items-center">
+                                        <a href="{{ route('staff.orders.receipt', $order) }}" target="_blank"
+                                            class="btn btn-sm btn-outline-light" title="View / Print Receipt">
+                                            🖨️
+                                        </a>
+                                        <form method="POST" action="{{ route('staff.orders.status', $order) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <select name="status" class="form-select form-select-sm status-select"
+                                                onchange="this.form.submit()">
+                                                <option value="{{ $order->status }}" selected disabled>
+                                                    {{ ucfirst($order->status) }}
+                                                </option>
+                                                @if ($staff->hasPermission('prepare_orders'))
+                                                    @foreach (['pending', 'preparing', 'served'] as $st)
+                                                        @if ($st !== $order->status)
+                                                            <option value="{{ $st }}">{{ ucfirst($st) }}</option>
+                                                        @endif
+                                                    @endforeach
+                                                @endif
+                                                @if ($staff->hasPermission('settle_bills'))
+                                                    @foreach (['paid', 'cancelled'] as $st)
+                                                        @if ($st !== $order->status)
+                                                            <option value="{{ $st }}">{{ ucfirst($st) }}</option>
+                                                        @endif
+                                                    @endforeach
+                                                @endif
+                                            </select>
+                                        </form>
+                                    </div>
                                 </div>
 
                                 <ul class="small mb-0 ps-3" style="color: #e2e8f0;">
                                     @foreach ($order->items as $line)
-                                        <li>{{ $line->quantity }}× {{ $line->menuItem?->name }}
+                                        <li>
+                                            {{ $line->quantity }}× {{ $line->menuItem?->name }}
                                             (₹{{ number_format($line->unit_price * $line->quantity, 0) }})
+                                            @if ($line->notes)
+                                                <em style="color: #c1a88b;">({{ $line->notes }})</em>
+                                            @endif
                                         </li>
                                     @endforeach
                                 </ul>
@@ -461,8 +470,7 @@
                                     <div class="empty-state-card py-5">
                                         <p class="mb-1 fw-semibold text-white">No upcoming reservations right now</p>
                                         <small style="color: #94a3b8;">New table bookings from your QR storefront will
-                                            appear here
-                                            automatically.</small>
+                                            appear here automatically.</small>
                                     </div>
                                 @endforelse
                             </div>
@@ -560,86 +568,7 @@
 
     </section>
 
-    @if ($staff->hasPermission('resolve_calls'))
-        <script>
-            let knownCallIds = new Set(@json($pendingCalls->pluck('id')));
-            let audioCtx = null;
-
-            document.getElementById('enableSoundBtn')?.addEventListener('click', function() {
-                audioCtx = new(window.AudioContext || window.webkitAudioContext)();
-                playServiceBell();
-                this.textContent = '🔔 Bell Active';
-            });
-
-            function playServiceBell() {
-                if (!audioCtx) return;
-                [880, 1174.66].forEach((freq, i) => {
-                    const osc = audioCtx.createOscillator();
-                    const gain = audioCtx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + i * 0.18);
-                    gain.gain.setValueAtTime(0.18, audioCtx.currentTime + i * 0.18);
-                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.18 + 0.5);
-                    osc.connect(gain);
-                    gain.connect(audioCtx.destination);
-                    osc.start(audioCtx.currentTime + i * 0.18);
-                    osc.stop(audioCtx.currentTime + i * 0.18 + 0.5);
-                });
-            }
-
-            setInterval(async () => {
-                try {
-                    const res = await fetch('{{ route('staff.calls.live') }}', {
-                        headers: {
-                            'Accept': 'application/json'
-                        }
-                    });
-                    if (!res.ok) return;
-                    const data = await res.json();
-
-                    const card = document.getElementById('liveCallsCard');
-                    const list = document.getElementById('liveCallsList');
-                    const countEl = document.getElementById('liveCallsCount');
-                    const csrf = document.querySelector('meta[name="csrf-token"]')?.content ||
-                        '{{ csrf_token() }}';
-
-                    countEl.textContent = data.count;
-                    card.style.display = data.count > 0 ? '' : 'none';
-
-                    let hasNew = false;
-                    data.calls.forEach(c => {
-                        if (!knownCallIds.has(c.id)) hasNew = true;
-                    });
-                    knownCallIds = new Set(data.calls.map(c => c.id));
-
-                    if (hasNew) playServiceBell();
-
-                    list.innerHTML = data.calls.map(c => {
-                        const badge = c.request_type === 'bill' ? '🧾 Request Bill' :
-                            (c.request_type === 'water' ? '💧 Water / Cutlery' : '🔔 Call Waiter');
-                        return `
-                    <div class="col-md-6">
-                        <div class="p-3 rounded-3 d-flex justify-content-between align-items-center gap-2"
-                             style="background: rgba(193, 168, 139, 0.14); border: 1px solid #c1a88b;">
-                            <div>
-                                <span class="badge text-uppercase mb-1" style="background: #c1a88b; color: #062240;">${badge}</span>
-                                <h5 class="text-white fw-bold mb-0">${c.table_label} <small class="fw-normal" style="color: #cbd5e1;">(${c.room_name})</small></h5>
-                                <small style="color: #c1a88b;">${c.created_ago}</small>
-                            </div>
-                            <form method="POST" action="${c.resolve_url}">
-                                <input type="hidden" name="_token" value="${csrf}">
-                                <input type="hidden" name="_method" value="PATCH">
-                                <button type="submit" class="hero-btn primary-btn py-2 px-3">✓ Resolve</button>
-                            </form>
-                        </div>
-                    </div>`;
-                    }).join('');
-                } catch (e) {}
-            }, 8000);
-        </script>
-    @endif
-
-    @if ($staff->hasPermission('take_orders'))
+    @if ($staff->hasPermission('resolve_calls') || $staff->hasPermission('prepare_orders') || $staff->hasPermission('settle_bills'))
         <script>
             let knownCallIds = new Set(@json($pendingCalls->pluck('id')));
             let knownOrderIds = new Set(@json($orders->pluck('id')));
@@ -692,7 +621,6 @@
                     knownOrderIds = new Set((data.orders || []).map(o => o.id));
                     if (hasNew) playServiceBell();
 
-                    // Update Live Calls if visible for role
                     const callsCard = document.getElementById('liveCallsCard');
                     const callsList = document.getElementById('liveCallsList');
                     const callsCount = document.getElementById('liveCallsCount');
@@ -703,25 +631,24 @@
                             const badge = c.request_type === 'bill' ? '🧾 Request Bill' :
                                 (c.request_type === 'water' ? '💧 Water / Cutlery' : '🔔 Call Waiter');
                             return `
-                        <div class="col-md-6">
-                            <div class="p-3 rounded-3 d-flex justify-content-between align-items-center gap-2"
-                                 style="background: rgba(193, 168, 139, 0.14); border: 1px solid #c1a88b;">
-                                <div>
-                                    <span class="badge text-uppercase mb-1" style="background: #c1a88b; color: #062240;">${badge}</span>
-                                    <h5 class="text-white fw-bold mb-0">${c.table_label} <small class="fw-normal" style="color: #cbd5e1;">(${c.room_name})</small></h5>
-                                    <small style="color: #c1a88b;">${c.created_ago}</small>
-                                </div>
-                                <form method="POST" action="${c.resolve_url}">
-                                    <input type="hidden" name="_token" value="${csrf}">
-                                    <input type="hidden" name="_method" value="PATCH">
-                                    <button type="submit" class="hero-btn primary-btn py-2 px-3">✓ Resolve</button>
-                                </form>
-                            </div>
-                        </div>`;
+                                <div class="col-md-6">
+                                    <div class="p-3 rounded-3 d-flex justify-content-between align-items-center gap-2"
+                                         style="background: rgba(193, 168, 139, 0.14); border: 1px solid #c1a88b;">
+                                        <div>
+                                            <span class="badge text-uppercase mb-1" style="background: #c1a88b; color: #062240;">${badge}</span>
+                                            <h5 class="text-white fw-bold mb-0">${c.table_label} <small class="fw-normal" style="color: #cbd5e1;">(${c.room_name})</small></h5>
+                                            <small style="color: #c1a88b;">${c.created_ago}</small>
+                                        </div>
+                                        <form method="POST" action="${c.resolve_url}">
+                                            <input type="hidden" name="_token" value="${csrf}">
+                                            <input type="hidden" name="_method" value="PATCH">
+                                            <button type="submit" class="hero-btn primary-btn py-2 px-3">✓ Resolve</button>
+                                        </form>
+                                    </div>
+                                </div>`;
                         }).join('');
                     }
 
-                    // Update Live Orders if visible for role
                     const ordersGrid = document.getElementById('liveOrdersGrid');
                     if (ordersGrid && data.orders) {
                         if (data.orders.length === 0) {
@@ -731,11 +658,11 @@
                             ordersGrid.innerHTML = data.orders.map(o => {
                                 let opts =
                                     `<option value="${o.status}" selected disabled>${o.status[0].toUpperCase() + o.status.slice(1)}</option>`;
-                                if (canPrepare)['pending', 'preparing', 'served'].forEach(st => {
+                                if (canPrepare) ['pending', 'preparing', 'served'].forEach(st => {
                                     if (st !== o.status) opts +=
                                         `<option value="${st}">${st[0].toUpperCase() + st.slice(1)}</option>`;
                                 });
-                                if (canSettle)['paid', 'cancelled'].forEach(st => {
+                                if (canSettle) ['paid', 'cancelled'].forEach(st => {
                                     if (st !== o.status) opts +=
                                         `<option value="${st}">${st[0].toUpperCase() + st.slice(1)}</option>`;
                                 });
@@ -745,33 +672,105 @@
                                 ).join('');
 
                                 return `
-                            <div class="col-md-6">
-                                <div class="booking-row status-seated">
-                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                        <div>
-                                            <span class="table-chip">${o.table_label}</span>
-                                            <strong class="text-white ms-1">#${o.id} — ${o.customer}</strong>
-                                            <small class="d-block mt-1" style="color: #c1a88b;">
-                                                Status: <strong class="text-uppercase">${o.status}</strong> • Total: ₹${o.total_amount} • ${o.created_ago}
-                                            </small>
+                                    <div class="col-md-6">
+                                        <div class="booking-row status-seated">
+                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                                <div>
+                                                    <span class="table-chip">${o.table_label}</span>
+                                                    <strong class="text-white ms-1">#${o.id} — ${o.customer}</strong>
+                                                    <small class="d-block mt-1" style="color: #c1a88b;">
+                                                        Status: <strong class="text-uppercase">${o.status}</strong> • Total: ₹${o.total_amount} • ${o.created_ago}
+                                                    </small>
+                                                </div>
+                                                <div class="d-flex gap-1 align-items-center">
+                                                    <a href="${o.receipt_url}" target="_blank" class="btn btn-sm btn-outline-light" title="View / Print Receipt">🖨️</a>
+                                                    <form method="POST" action="${o.status_url}">
+                                                        <input type="hidden" name="_token" value="${csrf}">
+                                                        <input type="hidden" name="_method" value="PATCH">
+                                                        <select name="status" class="form-select form-select-sm status-select" onchange="this.form.submit()">${opts}</select>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                            <ul class="small mb-0 ps-3" style="color: #e2e8f0;">${lines}</ul>
                                         </div>
-                                        <div class="d-flex gap-1 align-items-center">
-                                            <a href="${o.receipt_url}" target="_blank" class="btn btn-sm btn-outline-light">🖨️</a>
-                                            <form method="POST" action="${o.status_url}">
-                                                <input type="hidden" name="_token" value="${csrf}">
-                                                <input type="hidden" name="_method" value="PATCH">
-                                                <select name="status" class="form-select form-select-sm status-select" onchange="this.form.submit()">${opts}</select>
-                                            </form>
-                                        </div>
-                                    </div>
-                                    <ul class="small mb-0 ps-3" style="color: #e2e8f0;">${lines}</ul>
-                                </div>
-                            </div>`;
+                                    </div>`;
                             }).join('');
                         }
                     }
                 } catch (e) {}
             }, 8000);
+        </script>
+    @endif
+
+    @if ($staff->hasPermission('take_orders'))
+        <script>
+            const staffCart = new Map();
+            const staffCartList = document.getElementById('staffCartList');
+            const staffCartTotal = document.getElementById('staffCartTotal');
+            const staffSubmitBtn = document.getElementById('staffSubmitOrderBtn');
+
+            function renderStaffCart() {
+                if (!staffCartList) return;
+                if (staffCart.size === 0) {
+                    staffCartList.innerHTML = '<small class="text-light opacity-75">Tap <strong>+ Add</strong> on menu items to build an order.</small>';
+                    staffCartTotal.textContent = '₹0';
+                    staffSubmitBtn.disabled = true;
+                    return;
+                }
+
+                let total = 0;
+                let idx = 0;
+                staffCartList.innerHTML = '';
+
+                staffCart.forEach((item, id) => {
+                    total += item.price * item.qty;
+                    const row = document.createElement('div');
+                    row.className = 'd-flex justify-content-between align-items-center py-1 px-2 rounded';
+                    row.style.background = 'rgba(15, 72, 129, 0.55)';
+                    row.innerHTML = `
+                        <div class="small">
+                            <strong class="text-white">${item.name}</strong>
+                            <span style="color: #c1a88b;"> × ${item.qty}</span>
+                            <input type="hidden" name="items[${idx}][id]" value="${id}">
+                            <input type="hidden" name="items[${idx}][qty]" value="${item.qty}">
+                        </div>
+                        <div class="d-flex align-items-center gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="staffUpdateQty('${id}', -1)">−</button>
+                            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="staffUpdateQty('${id}', 1)">+</button>
+                        </div>
+                    `;
+                    staffCartList.appendChild(row);
+                    idx++;
+                });
+
+                staffCartTotal.textContent = '₹' + total.toFixed(0);
+                staffSubmitBtn.disabled = false;
+            }
+
+            window.staffUpdateQty = function(id, delta) {
+                const current = staffCart.get(id);
+                if (!current) return;
+                current.qty += delta;
+                if (current.qty <= 0) staffCart.delete(id);
+                renderStaffCart();
+            };
+
+            document.querySelectorAll('.staff-add-item-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.id;
+                    const existing = staffCart.get(id);
+                    if (existing) {
+                        existing.qty += 1;
+                    } else {
+                        staffCart.set(id, {
+                            name: btn.dataset.name,
+                            price: parseFloat(btn.dataset.price),
+                            qty: 1
+                        });
+                    }
+                    renderStaffCart();
+                });
+            });
         </script>
     @endif
 @endsection
